@@ -19,20 +19,22 @@
 @layer components {
   .wrap { max-width: 40rem; margin-inline: auto; padding-inline: 1.25rem; }
 
-  /* todos os botões: preenchimento dourado desliza no hover e o botão afunda no toque */
+  /* todos os botões: a cor muda aos poucos no hover e o toque afunda de leve */
   .btn, .opcao {
     border-radius: 3px; border: 1px solid var(--linha); cursor: pointer;
-    background: linear-gradient(var(--ouro), var(--ouro)) left / 0% 100% no-repeat;
-    transition: background-size .55s ease, color .55s, border-color .55s, transform .12s;
+    transition: background-color .35s ease, color .35s ease, border-color .35s ease, opacity .35s ease, transform .25s ease;
   }
   .btn { display: inline-block; text-align: center; font-weight: 600; padding: .9rem 1.5rem; background-color: #fff; border-color: #fff; color: #000; }
   .btn.vazado { background-color: transparent; color: #fff; }
   .opcao { padding: .75rem; }
-  .btn:not(:disabled):hover, .opcao:not(:disabled):hover { background-size: 100% 100%; border-color: var(--ouro); color: #000; }
-  .btn:not(:disabled):active, .opcao:not(:disabled):active { transform: scale(.96); }
-  .opcao[aria-pressed="true"] { background-size: 100% 100%; border-color: var(--ouro); color: #000; }
-  .opcao small { transition: color .55s; }
-  .opcao:not(:disabled):hover small, .opcao[aria-pressed="true"] small { color: #000; }
+  .opcao small { transition: color .35s ease; }
+  @media (hover: hover) {
+    .btn:not(:disabled):hover { background-color: var(--ouro); border-color: var(--ouro); color: #000; }
+    .opcao:not(:disabled):hover { border-color: var(--ouro); }
+  }
+  .btn:not(:disabled):active, .opcao:not(:disabled):active { transform: scale(.98); }
+  .opcao[aria-pressed="true"] { background-color: var(--ouro); border-color: var(--ouro); color: #000; }
+  .opcao[aria-pressed="true"] small { color: #000; }
   .btn:disabled, .opcao:disabled { opacity: .35; cursor: not-allowed; }
 
   .campo-data { display: flex; align-items: center; gap: .75rem; width: 100%; }
