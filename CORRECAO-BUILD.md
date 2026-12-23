@@ -1,36 +1,55 @@
-# Correção do build na Vercel (v2)
+# Correção v3 — rotas API explícitas
 
-## Causas do erro
-1. Pasta `app/api/[...path]/route.ts` **vazia** (0 bytes) → "não é um módulo"
-2. Catch-all com nome `[...caminho]` + exports via `export const GET = forward` gerando falha na checagem de tipos do Next 15
+## Problema
+1. Catch-all `[...caminho]` / `[...path]` quebrava o typecheck ou não entrava no deploy (404 em `/api/*`).
+2. Pastas com `[...]` às vezes não sobem certo no Git/Windows.
 
-## O que este zip corrige
-- Remove qualquer `[...caminho]` e `[...path]` antigo
-- Cria **uma** rota válida: `frontend/app/api/[...path]/route.ts`
-- Handlers explícitos: `export async function GET/POST/PUT/PATCH/DELETE`
-- `tsconfig.json` com `moduleDetection: "force"`
+## Solução
+Rotas **explícitas**, sem catch-all:
 
-## ATENÇÃO: não descompacte por cima
-Zip **não apaga** pastas antigas. Se a pasta `[...caminho]` ou um `[...path]` vazio ainda existir no disco, o build continua quebrando.
+```
+app/api/meta/route.ts
+app/api/services/route.ts
+app/api/business-hours/route.ts
+app/api/availability/route.ts
+app/api/appointments/route.ts
+app/api/appointments/lookup/route.ts
+app/api/appointments/[id]/cancel/route.ts
+app/api/admin/login/route.ts
+app/api/admin/logout/route.ts
+app/api/admin/overview/route.ts
+app/api/admin/appointments/[id]/status/route.ts
+app/api/admin/appointments/[id]/confirm/route.ts
+```
 
-### Faça assim
-1. Apague a pasta `frontend/app/api` inteira no projeto local
-2. Descompacte este zip (ou copie só a pasta api nova)
-3. Confirme:
+Lógica compartilhada em `lib/proxy.ts`.
+
+## Como aplicar (obrigatório)
+
+**Apague a pasta api antiga por completo** antes de copiar:
 
 ```bash
-ls frontend/app/api/
-# deve mostrar SOMENTE: [...path]
-ls frontend/app/api/[...path]/
-# deve mostrar: route.ts (com conteúdo, ~4KB)
+rm -rf frontend/app/api
 ```
 
-### Windows PowerShell
+Windows PowerShell:
 ```powershell
 Remove-Item -Recurse -Force "frontend\app\api"
-# depois descompacte de novo ou copie a pasta api deste zip
 ```
+
+Depois descompacte este zip (ou copie `frontend/app/api` + `frontend/lib/proxy.ts`).
+
+Confira:
+```bash
+ls frontend/app/api/services/
+# route.ts
+```
+
+**NÃO** pode existir pasta `[...caminho]` nem `[...path]`.
 
 ## Vercel
 - Root Directory: `frontend`
-- Env var: `BACKEND_URL` = URL do backend (ex: https://seu-backend.railway.app)
+- Environment Variable: `BACKEND_URL` = URL pública do backend (Railway etc.)
+  Exemplo: `https://barbearia-camisa10-backend.up.railway.app`
+
+Sem `BACKEND_URL`, as rotas respondem 503 (JSON), não 404.
