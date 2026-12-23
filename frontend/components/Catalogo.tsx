@@ -42,8 +42,8 @@ export default function Catalogo() {
 
     <main className="pagina grade">
       <div className="heroi">
-        <span className="numero" aria-hidden="true">10</span>
-        <img src="/logo.png" alt="" />
+        <video className="bandeira" src="/bandeira.mp4" poster="/bandeira.jpg" autoPlay muted loop playsInline aria-hidden="true"
+          ref={v => { if (v && matchMedia("(prefers-reduced-motion: reduce)").matches) { v.autoplay = false; v.pause(); } }} />
         <h1>Barbearia Camisa&nbsp;10</h1>
         <p>{loja.endereco}</p>
         <button className="btn" onClick={() => abrir("agendar")}>Agendar horário</button>
