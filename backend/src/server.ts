@@ -91,25 +91,6 @@ app.post("/appointments/lookup", async (req, res) => {
   res.json(result.rows);
 });
 
-// Busca pelo celular. O limite dificulta que alguém teste vários números.
-const searches = limiter(15, 15 * 60 * 1000);
-app.post("/appointments/by-phone", async (req, res) => {
-  const phone = typeof req.body?.phone === "string" ? req.body.phone.replace(/\D/g, "") : "";
-  if (!/^\d{10,11}$/.test(phone)) {
-    res.status(400).json({ error: "Digite o celular com DDD." });
-    return;
-  }
-  const ip = clientIp(req);
-  if (searches.blocked(ip)) {
-    res.status(429).json({ error: "Muitas buscas. Aguarde alguns minutos." });
-    return;
-  }
-  searches.add(ip);
-  const hash = phones.hash(phone);
-  const result = await pool.query("select s.name as service, a.appointment_date::text as date, a.start_time::text as time, a.total_price, a.whatsapp_confirmed_at is not null as confirmed_by_barber from appointments a join services s on s.id=a.service_id join clients c on c.id=a.client_id where c.phone_hash=$1 and a.status='confirmed' and a.appointment_date >= (now() at time zone 'America/Sao_Paulo')::date order by a.appointment_date, a.start_time limit 20", [hash]);
-  res.set("Cache-Control", "no-store").json(result.rows);
-});
-
 app.post("/appointments/:id/cancel", async (req, res) => {
   if (!validId(req.params.id)) {
     res.status(400).json({ error: "Código inválido." });

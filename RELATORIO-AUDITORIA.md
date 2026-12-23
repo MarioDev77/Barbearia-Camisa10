@@ -10,12 +10,11 @@
 
 ## 🔴 Crítico
 
-### C1. Consulta de agendamentos só com o número do celular (mitigado em parte)
+### C1. Consulta de agendamentos só com o número do celular (corrigido: removida)
 - **Problema / Local:** `POST /appointments/by-phone` em `server.ts`.
 - **Risco e impacto:** quem sabe o celular de alguém vê dia, hora, serviço e valor dos próximos horários.
 - **Como explorar:** digitar o número na aba "Consultar pelo celular". Reproduzido.
-- **Como corrigir:** confirmar a posse do número (código por SMS ou WhatsApp). Exige um provedor e muda a experiência, então **não apliquei**. Alternativa sem custo: remover essa aba e manter só "Cancelar e histórico".
-- **Código atual → corrigido:** o limite era por telefone, com um teto global que um só atacante esgotava. Agora é por visitante: `searches.blocked(clientIp(req))`, 15 buscas a cada 15 minutos.
+- **Correção:** a rota e a aba foram removidas. O cliente vê os horários no aparelho em que marcou.
 
 ### C2. Tabelas expostas, somente se o banco estiver no Supabase (corrigido)
 - **Local:** `railway/migrations/*.sql`, sem RLS.
@@ -84,7 +83,6 @@ SQL sempre parametrizado, telefone cifrado com AES-256-GCM, cookie `HttpOnly`/`S
 | POST appointments | Público, com limite | Cria reserva; devolve código, serviço, data, valor |
 | POST appointments/lookup | Quem tem o código | Status sem dados pessoais |
 | POST appointments/:id/cancel | Quem tem o código | Cancela dentro do prazo |
-| POST appointments/by-phone | Público, com limite | Ver C1 |
 | POST admin/login | Público, com limite | Cria a sessão |
 | admin/overview, barbers, services, hours, appointments | Só administrador | Lê e altera; o painel recebe nomes e telefones |
 
