@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { reais } from "@/lib/agenda";
 
-type Appointment = { id: string; name: string; phone: string | null; service: string; date: string; time: string;
+type Appointment = { id: string; name: string; phone: string | null; service: string; barber_name: string; date: string; time: string;
   end_time: string; status: string; total_price: string; paid_amount: string; confirmed_by_barber: boolean };
 type Overview = { demo: boolean; today: string; month: string; appointments: Appointment[] };
 
@@ -43,32 +43,11 @@ export default function Admin() {
   }
   useEffect(() => {
     let active = true;
-    const load = () => api<Overview>("admin/overview" + (month ? "?month=" + month : ""))
+    api<Overview>("admin/overview" + (month ? "?month=" + month : ""))
       .then(r => { if (active) { setData(r); setDate(d => d || r.today); setError(""); } })
       .catch(e => { if (active) fail(e); });
-    void load();
-    // Atualiza a agenda automaticamente, sem exigir que o barbeiro recarregue a página.
-    const timer = window.setInterval(() => { if (document.visibilityState === "visible") void load(); }, 15000);
-    return () => { active = false; window.clearInterval(timer); };
+    return () => { active = false; };
   }, [month, reload]);
-
-  async function exportJson() {
-    setBusy(true); setError("");
-    try {
-      const response = await fetch("/api/admin/export.json", { cache: "no-store", credentials: "same-origin" });
-      if (!response.ok) {
-        const body = await response.json().catch(() => ({}));
-        throw new Error(body.error || "Não foi possível exportar os agendamentos.");
-      }
-      const blob = await response.blob();
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `camisa10-agendamentos-${new Date().toISOString().slice(0, 10)}.json`;
-      document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url);
-    } catch (e) { fail(e); }
-    finally { setBusy(false); }
-  }
 
   async function run(action: () => Promise<unknown>) {
     setBusy(true); setError("");
@@ -113,11 +92,7 @@ export default function Admin() {
 
   return <main className="admin-wrap">
     <div className="admin-top"><h1>Camisa 10</h1>
-      {data && <div className="flex flex-wrap gap-2">
-        <button className="btn vazado" disabled={busy} onClick={() => setReload(n => n + 1)}>Atualizar</button>
-        <button className="btn vazado" disabled={busy} onClick={exportJson}>Exportar JSON</button>
-        <button className="btn vazado" onClick={logout}>Sair</button>
-      </div>}</div>
+      {data && <button className="btn vazado" onClick={logout}>Sair</button>}</div>
     {data?.demo && <p className="aviso">Modo demonstração. Os dados exibidos são da base de testes.</p>}
     {error && <p role="alert" className="aviso">{error}</p>}
     {!data && !error && !locked && <p>Carregando agenda...</p>}
@@ -126,7 +101,6 @@ export default function Admin() {
       <button className="btn" disabled={busy}>{busy ? "Entrando..." : "Entrar"}</button>
     </form>}
     {data && <>
-      <p className="text-sm opacity-70">Sincronização automática a cada 15 segundos. O banco de dados continua sendo o armazenamento principal.</p>
       <nav className="admin-tabs">
         <button aria-pressed={tab === "agenda"} onClick={() => setTab("agenda")}>Agenda</button>
         <button aria-pressed={tab === "financeiro"} onClick={() => setTab("financeiro")}>Financeiro</button>
@@ -147,7 +121,7 @@ export default function Admin() {
           <div className="agenda-linha">
             <button className="agenda-info" aria-expanded={open === a.id} onClick={() => { setOpen(open === a.id ? "" : a.id); setPaid(a.status === "completed" ? a.paid_amount : a.total_price); }}>
               <time>{a.time.slice(0, 5)}</time>
-              <span><b>{a.name}</b><small>{a.service}{period !== "day" && ", " + br(a.date)}</small></span>
+              <span><b>{a.name}</b><small>{a.service} · {a.barber_name || "Arthur Mendes"}{period !== "day" && ", " + br(a.date)}</small></span>
               <span><b>{reais(Number(a.total_price))}</b><small>{situacao(a)}</small></span>
             </button>
             {a.phone && <a className="zap" href={whatsapp(a)} target="_blank" rel="noopener noreferrer" aria-label={"Chamar " + a.name + " no WhatsApp"}>
@@ -158,7 +132,7 @@ export default function Admin() {
             </a>}
           </div>
           {open === a.id && <div className="detalhe">
-            <p>{br(a.date)}, das {a.time.slice(0, 5)} às {a.end_time.slice(0, 5)}. Telefone: {a.phone ?? "indisponível (confira a PHONE_KEY)"}</p>
+            <p>Barbeiro: {a.barber_name || "Arthur Mendes"}. {br(a.date)}, das {a.time.slice(0, 5)} às {a.end_time.slice(0, 5)}. Telefone: {a.phone ?? "indisponível (confira a PHONE_KEY)"}</p>
             {a.status !== "cancelled" && <label>Valor recebido (R$)<input type="number" min="0" step="0.01" value={paid} onChange={e => setPaid(e.target.value)} /></label>}
             <div className="flex flex-wrap gap-2">
               {a.status === "confirmed" && !a.confirmed_by_barber && <button className="btn" disabled={busy}

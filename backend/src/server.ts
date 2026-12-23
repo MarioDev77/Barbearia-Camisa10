@@ -112,22 +112,11 @@ app.use("/admin", (req, res, next) => {
   next();
 });
 
-// Exportação JSON para backup administrativo. A rota fica protegida pelo middleware /admin.
-app.get("/admin/export.json", async (_req, res) => {
-  const result = await pool.query("select a.id, c.name, c.phone, s.name as service, a.appointment_date::text as date, a.start_time::text as time, a.end_time::text as end_time, a.status, a.total_price, a.paid_amount, a.whatsapp_confirmed_at is not null as confirmed_by_barber from appointments a join clients c on c.id=a.client_id join services s on s.id=a.service_id order by a.appointment_date, a.start_time");
-  const appointments = result.rows.map(row => {
-    try { return { ...row, phone: phones.decrypt(row.phone) }; }
-    catch { return { ...row, phone: null }; }
-  });
-  res.set({ "Cache-Control": "no-store", "Content-Disposition": `attachment; filename="camisa10-agendamentos-${new Date().toISOString().slice(0, 10)}.json"` });
-  res.json({ exported_at: new Date().toISOString(), timezone: "America/Sao_Paulo", total: appointments.length, appointments });
-});
-
 app.get("/admin/overview", async (req, res) => {
   const today = (await pool.query("select (now() at time zone 'America/Sao_Paulo')::date::text as date")).rows[0].date;
   const month = typeof req.query.month === "string" && /^20\d\d-(0[1-9]|1[0-2])$/.test(req.query.month) ? req.query.month : today.slice(0, 7);
   // Inclui 6 dias antes e depois para a visão semanal na virada do mês.
-  const result = await pool.query("select a.id, c.name, c.phone, s.name as service, a.appointment_date::text as date, a.start_time::text as time, a.end_time::text as end_time, a.status, a.total_price, a.paid_amount, a.whatsapp_confirmed_at is not null as confirmed_by_barber from appointments a join clients c on c.id=a.client_id join services s on s.id=a.service_id where a.appointment_date >= $1::date - 6 and a.appointment_date < $1::date + interval '1 month 6 days' order by a.appointment_date, a.start_time", [month + "-01"]);
+  const result = await pool.query("select a.id, c.name, c.phone, s.name as service, a.barber_name, a.appointment_date::text as date, a.start_time::text as time, a.end_time::text as end_time, a.status, a.total_price, a.paid_amount, a.whatsapp_confirmed_at is not null as confirmed_by_barber from appointments a join clients c on c.id=a.client_id join services s on s.id=a.service_id where a.appointment_date >= $1::date - 6 and a.appointment_date < $1::date + interval '1 month 6 days' order by a.appointment_date, a.start_time", [month + "-01"]);
   const appointments = result.rows.map(row => {
     try { return { ...row, phone: phones.decrypt(row.phone) }; }
     catch { return { ...row, phone: null }; }
@@ -159,7 +148,6 @@ app.use((error: Error, _req: express.Request, res: express.Response, _next: expr
     res.status(400).json({ error: "JSON inválido." });
     return;
   }
-  console.error("Erro na API Camisa 10:", error);
   res.status(500).json({ error: "Não foi possível concluir a operação." });
 });
 

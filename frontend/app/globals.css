@@ -77,3 +77,14 @@
 .zap { flex: none; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 50%; background: #25d366; color: #000; }
 .detalhe { padding: 1rem; border-top: 1px dashed var(--linha); display: grid; gap: .75rem; }
 .barra { height: .5rem; background: var(--ouro); border-radius: 99px; margin-top: .35rem; }
+
+
+/* Seleção do barbeiro no fluxo de agendamento */
+.barbeiro-card { width: 100%; display: flex; align-items: center; gap: 1rem; text-align: left; padding: .85rem; border: 1px solid var(--ouro); border-radius: 4px; background: #101010; color: #fff; cursor: pointer; transition: background .2s, border-color .2s; }
+.barbeiro-card[aria-pressed="true"] { background: #1b1710; border-color: var(--ouro); box-shadow: 0 0 0 1px var(--ouro); }
+.barbeiro-foto { width: 5.25rem; height: 5.25rem; flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .15rem; border: 1px dashed #8a7138; border-radius: 4px; color: var(--ouro); background: #080808; }
+.barbeiro-foto svg { width: 2.5rem; height: 2.5rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.barbeiro-foto span { font-size: .55rem; color: var(--cinza); }
+.barbeiro-dados { flex: 1; display: grid; gap: .25rem; }
+.barbeiro-dados b { font-size: 1.05rem; }
+.barbeiro-check { width: 1.5rem; height: 1.5rem; display: grid; place-items: center; border: 1px solid var(--ouro); border-radius: 50%; color: #000; background: var(--ouro); font-weight: 700; }
