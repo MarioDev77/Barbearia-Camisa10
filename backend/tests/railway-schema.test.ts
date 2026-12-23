@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
 
-test("esquema PostgreSQL independente cria reservas sem Supabase", async () => {
+test("esquema PostgreSQL independente cria reservas", async () => {
   const db = new PGlite();
   try {
     await db.exec(await readFile(new URL("../railway/migrations/001_initial.sql", import.meta.url), "utf8"));

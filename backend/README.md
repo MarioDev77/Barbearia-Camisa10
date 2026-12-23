@@ -11,11 +11,13 @@ A API escuta em http://127.0.0.1:4318. Em outro terminal, na pasta frontend, exe
 
 Para repetir a simulação com a API e o frontend em execução, rode node scripts/simulate.mjs. O script cria três reservas fictícias, verifica duplicidade e datas passadas, cancela uma reserva e conclui outra. Cada execução adiciona dados à base local.
 
-## Supabase
+## Railway
 
-Execute supabase/migrations/001_initial.sql em um projeto Supabase novo. Cadastre os serviços e horários reais nas tabelas services e business_hours. Copie .env.example para .env e preencha DATABASE_URL com a conexão PostgreSQL. O fuso usado nas reservas é America/Sao_Paulo.
+Configure DATABASE_URL e ADMIN_PASSWORD (mínimo de 12 caracteres) nas variáveis do serviço backend. As migrações ficam em railway/migrations (npm run db:migrate, após npm run build). O fuso das reservas é America/Sao_Paulo.
 
-Com DATABASE_URL, a API utiliza o banco configurado. O painel administrativo atual é exclusivo da demonstração local e não está disponível nesse modo. A administração em produção ainda precisa ser implementada.
+## Painel administrativo
+
+Acesse /admin no site e entre com ADMIN_PASSWORD. A sessão dura 8 horas. Trocar a senha encerra as sessões abertas. Localmente, defina ADMIN_PASSWORD em .env.
 
 ## API
 

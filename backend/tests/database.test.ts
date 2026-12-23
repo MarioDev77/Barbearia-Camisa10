@@ -6,8 +6,7 @@ import { PGlite } from "@electric-sql/pglite";
 test("migração, disponibilidade, reserva e cancelamento", async () => {
   const db = new PGlite();
   try {
-    await db.exec("create schema auth; create table auth.users(id uuid primary key);");
-    await db.exec(await readFile(new URL("../supabase/migrations/001_initial.sql", import.meta.url), "utf8"));
+    await db.exec(await readFile(new URL("../railway/migrations/001_initial.sql", import.meta.url), "utf8"));
     const service = await db.query<{ id: string }>("insert into services(name,price,duration_minutes) values ('Teste',35,40) returning id");
     const id = service.rows[0].id;
     const day = await db.query<{ date: string }>("select ((now() at time zone 'America/Sao_Paulo')::date + 7)::text as date");

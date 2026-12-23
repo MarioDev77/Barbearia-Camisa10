@@ -1,6 +1,7 @@
 import "dotenv/config";
 import express from "express";
 import { demoMode, pool } from "./database.js";
+import { checkPassword, configured, createToken, validToken } from "./auth.js";
 import { bookingInput, validDate, validId } from "./validation.js";
 
 const app = express();
@@ -66,27 +67,58 @@ app.post("/appointments/:id/cancel", async (req, res) => {
   res.json({ cancelled: true });
 });
 
-// A visão administrativa de demonstração fica disponível apenas no banco local.
-if (demoMode) {
-  app.get("/admin/overview", async (_req, res) => {
-    const appointments = await pool.query("select a.id, c.name, c.phone, s.name as service, a.appointment_date::text as date, a.start_time::text as time, a.end_time::text as end_time, a.status, a.total_price, a.paid_amount from appointments a join clients c on c.id=a.client_id join services s on s.id=a.service_id order by a.appointment_date desc, a.start_time desc limit 200");
-    const today = await pool.query("select (now() at time zone 'America/Sao_Paulo')::date::text as date");
-    res.json({ demo: true, today: today.rows[0].date, appointments: appointments.rows });
-  });
-  app.post("/admin/appointments/:id/status", async (req, res) => {
-    const { status, paidAmount } = req.body ?? {};
-    if (!validId(req.params.id) || !["completed", "cancelled", "confirmed"].includes(status) ||
-        typeof paidAmount !== "number" || !Number.isFinite(paidAmount) || paidAmount < 0) {
-      res.status(400).json({ error: "Dados inválidos." });
-      return;
-    }
-    try {
-      const result = await pool.query("update appointments set status=$2, paid_amount=$3 where id=$1 returning id", [req.params.id, status, paidAmount]);
-      if (!result.rows.length) { res.status(404).json({ error: "Agendamento não encontrado." }); return; }
-      res.json({ updated: true });
-    } catch { res.status(409).json({ error: "Conflito de horário." }); }
-  });
-}
+// Área administrativa: exige ADMIN_PASSWORD (mínimo de 12 caracteres).
+let failures = 0;
+let windowStart = 0;
+
+app.post("/admin/login", (req, res) => {
+  const password = process.env.ADMIN_PASSWORD;
+  if (!configured(password)) {
+    res.status(503).json({ error: "Defina ADMIN_PASSWORD no backend com pelo menos 12 caracteres." });
+    return;
+  }
+  if (Date.now() - windowStart > 15 * 60 * 1000) { failures = 0; windowStart = Date.now(); }
+  if (failures >= 10) {
+    res.status(429).json({ error: "Muitas tentativas. Aguarde 15 minutos." });
+    return;
+  }
+  if (!checkPassword(req.body?.password, password)) {
+    failures++;
+    res.status(401).json({ error: "Senha incorreta." });
+    return;
+  }
+  failures = 0;
+  res.json({ token: createToken(password) });
+});
+
+app.use("/admin", (req, res, next) => {
+  const password = process.env.ADMIN_PASSWORD;
+  const token = req.get("authorization")?.replace(/^Bearer /, "") ?? "";
+  if (!configured(password) || !validToken(token, password)) {
+    res.status(401).json({ error: "Entre com a senha para continuar." });
+    return;
+  }
+  next();
+});
+
+app.get("/admin/overview", async (_req, res) => {
+  const appointments = await pool.query("select a.id, c.name, c.phone, s.name as service, a.appointment_date::text as date, a.start_time::text as time, a.end_time::text as end_time, a.status, a.total_price, a.paid_amount from appointments a join clients c on c.id=a.client_id join services s on s.id=a.service_id order by a.appointment_date desc, a.start_time desc limit 200");
+  const today = await pool.query("select (now() at time zone 'America/Sao_Paulo')::date::text as date");
+  res.json({ demo: demoMode, today: today.rows[0].date, appointments: appointments.rows });
+});
+app.post("/admin/appointments/:id/status", async (req, res) => {
+  const { status, paidAmount } = req.body ?? {};
+  if (!validId(req.params.id) || !["completed", "cancelled", "confirmed"].includes(status) ||
+      typeof paidAmount !== "number" || !Number.isFinite(paidAmount) || paidAmount < 0) {
+    res.status(400).json({ error: "Dados inválidos." });
+    return;
+  }
+  try {
+    const result = await pool.query("update appointments set status=$2, paid_amount=$3 where id=$1 returning id", [req.params.id, status, paidAmount]);
+    if (!result.rows.length) { res.status(404).json({ error: "Agendamento não encontrado." }); return; }
+    res.json({ updated: true });
+  } catch { res.status(409).json({ error: "Conflito de horário." }); }
+});
 
 app.use((error: Error, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
   if ((error as { type?: string }).type === "entity.parse.failed") {

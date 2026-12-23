@@ -22,6 +22,8 @@ export default function Admin() {
   const [selected, setSelected] = useState<Appointment>();
   const [paid, setPaid] = useState("0");
   const [busy, setBusy] = useState(false);
+  const [password, setPassword] = useState("");
+  const [locked, setLocked] = useState(false);
 
   async function load() {
     const result = await api<Overview>("admin/overview");
@@ -29,7 +31,30 @@ export default function Admin() {
     setDate(d => d || (result.appointments.filter(a => a.date >= result.today && a.status !== "cancelled")
       .map(a => a.date).sort()[0] ?? result.today));
   }
-  useEffect(() => { load().catch(e => setError(e.message)); }, []);
+  function fail(e: unknown) {
+    const message = e instanceof Error ? e.message : "Falha ao acessar o painel.";
+    if (message === "Entre com a senha para continuar.") {
+      setData(undefined); setSelected(undefined); setLocked(true); setError("");
+    } else setError(message);
+  }
+  useEffect(() => { load().catch(fail); }, []);
+
+  async function login(event: React.FormEvent) {
+    event.preventDefault();
+    setBusy(true); setError("");
+    try {
+      await api("admin/login", { password });
+      setPassword(""); setLocked(false); await load();
+    } catch (e) { fail(e); }
+    finally { setBusy(false); }
+  }
+
+  async function logout() {
+    try {
+      await api("admin/logout", {});
+      setData(undefined); setSelected(undefined); setLocked(true); setError("");
+    } catch (e) { fail(e); }
+  }
 
   const weekday = date ? new Date(date + "T12:00:00Z").getUTCDay() : 0;
   const start = !date ? "" : period === "week" ? dayOffset(date, -weekday) : period === "month" ? date.slice(0,7) + "-01" : date;
@@ -48,16 +73,21 @@ export default function Admin() {
     try {
       await api("admin/appointments/" + selected.id + "/status", { status, paidAmount: Number(paid) });
       setSelected(undefined); await load();
-    } catch (e) { setError(e instanceof Error ? e.message : "Falha ao atualizar."); }
+    } catch (e) { fail(e); }
     finally { setBusy(false); }
   }
 
   return <main className="admin-wrap">
     <div className="admin-top"><div><p className="admin-kicker">CAMISA 10 · GESTÃO</p><h1>Agenda da barbearia</h1></div>
-      <a href="/" className="btn vazado">Página do cliente</a></div>
-    <p className="aviso">Painel de demonstração local. Os dados exibidos são da base de testes.</p>
+      <div className="flex flex-wrap gap-2"><a href="/" className="btn vazado">Página do cliente</a>
+        {data && <button className="btn vazado" onClick={logout}>Sair</button>}</div></div>
+    {data?.demo && <p className="aviso">Modo demonstração. Os dados exibidos são da base de testes.</p>}
     {error && <p role="alert" className="aviso">{error}</p>}
-    {!data && !error && <p>Carregando agenda...</p>}
+    {!data && !error && !locked && <p>Carregando agenda...</p>}
+    {locked && <form className="painel w-full max-w-sm" onSubmit={login}>
+      <label>Senha do painel<input type="password" autoComplete="current-password" required value={password} onChange={e => setPassword(e.target.value)} /></label>
+      <button className="btn" disabled={busy}>{busy ? "Entrando..." : "Entrar"}</button>
+    </form>}
     {data && <>
       <div className="admin-controls">
         <div className="flex gap-2">{([["day","Dia"],["week","Semana"],["month","Mês"]] as const).map(([v,l]) =>

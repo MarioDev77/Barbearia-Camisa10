@@ -1,4 +1,4 @@
-// DADOS DE EXEMPLO: troque pelos reais. Depois virão do Supabase.
+// DADOS DE EXEMPLO: troque pelos reais.
 export const DEMO = true;
 
 export const loja = {

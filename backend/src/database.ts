@@ -18,8 +18,7 @@ async function connect(): Promise<Database> {
   const db = new PGlite(resolve(".data/demo"));
   const existing = await db.query<{ name: string | null }>("select to_regclass('public.services')::text as name");
   if (!existing.rows[0].name) {
-    await db.exec("create schema if not exists auth; create table if not exists auth.users(id uuid primary key);");
-    await db.exec(await readFile(resolve("supabase/migrations/001_initial.sql"), "utf8"));
+    await db.exec(await readFile(resolve("railway/migrations/001_initial.sql"), "utf8"));
     await db.exec(`insert into services(name,description,price,duration_minutes) values
       ('Corte','Máquina e tesoura, com acabamento.',35,40),
       ('Barba','Desenho e alinhamento.',25,30),
