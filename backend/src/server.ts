@@ -143,7 +143,8 @@ app.post("/admin/appointments/:id/status", async (req, res) => {
   } catch { res.status(409).json({ error: "Conflito de horário." }); }
 });
 
-app.use((error: Error, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+app.use((error: Error, req: express.Request, res: express.Response, _next: express.NextFunction) => {
+  console.error(`[erro] ${req.method} ${req.path}:`, error);
   if ((error as { type?: string }).type === "entity.parse.failed") {
     res.status(400).json({ error: "JSON inválido." });
     return;
