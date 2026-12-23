@@ -1,0 +1,65 @@
+@import "tailwindcss";
+
+@layer base {
+  :root { color-scheme: dark; --ouro: #c9a24a; --linha: #2e2e2e; --cinza: #a8a8a8; }
+  html { scroll-behavior: smooth; }
+  body { background: #000; color: #fff; font-family: Barlow, system-ui, sans-serif; }
+  h1, h2, h3, legend { font-family: Marcellus, Georgia, serif; }
+  h2 { font-size: 2.25rem; margin-bottom: 1.25rem; }
+  h2::after { content: ""; display: block; width: 2.5rem; height: 3px; background: var(--ouro); }
+  h3 { font-size: 1.75rem; }
+  legend { font-size: 1.4rem; margin-bottom: .75rem; }
+  small { color: var(--cinza); }
+  input { display: block; width: 100%; margin-top: .25rem; padding: .8rem; background: #000; border: 1px solid #555; border-radius: 3px; transition: border-color .2s; }
+  input:focus { border-color: var(--ouro); }
+  section { padding-block: 3rem; border-bottom: 1px solid var(--linha); }
+  footer { padding-block: 2rem; color: var(--cinza); }
+  :focus-visible { outline: 2px solid var(--ouro); outline-offset: 3px; }
+}
+@layer components {
+  .wrap { max-width: 40rem; margin-inline: auto; padding-inline: 1.25rem; }
+  .campo { text-align: center; padding-block: 2rem 3.5rem; border-bottom: 1px solid var(--ouro); }
+  .logo { display: block; width: min(100%, 24rem); height: auto; margin: 0 auto 2.5rem; }
+
+  /* todos os botões: preenchimento dourado desliza no hover e o botão afunda no toque */
+  .btn, .opcao {
+    border-radius: 3px; border: 1px solid var(--linha); cursor: pointer;
+    background: linear-gradient(var(--ouro), var(--ouro)) left / 0% 100% no-repeat;
+    transition: background-size .55s ease, color .55s, border-color .55s, transform .12s;
+  }
+  .btn { display: inline-block; text-align: center; font-weight: 600; padding: .9rem 1.5rem; background-color: #fff; border-color: #fff; color: #000; }
+  .btn.vazado { background-color: transparent; color: #fff; }
+  .opcao { padding: .75rem; }
+  .btn:not(:disabled):hover, .opcao:not(:disabled):hover { background-size: 100% 100%; border-color: var(--ouro); color: #000; }
+  .btn:not(:disabled):active, .opcao:not(:disabled):active { transform: scale(.96); }
+  .opcao[aria-pressed="true"] { background-size: 100% 100%; border-color: var(--ouro); color: #000; }
+  .opcao small { transition: color .55s; }
+  .opcao:not(:disabled):hover small, .opcao[aria-pressed="true"] small { color: #000; }
+  .btn:disabled, .opcao:disabled { opacity: .35; cursor: not-allowed; }
+
+  .campo-data { display: flex; align-items: center; gap: .75rem; width: 100%; }
+  .gaveta { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .4s ease, opacity .4s ease; }
+  .gaveta.aberta { grid-template-rows: 1fr; opacity: 1; }
+  .gaveta > div { overflow: hidden; }
+  .calendario { margin-top: .5rem; max-width: 20rem; padding: .75rem; border: 1px solid var(--linha); border-radius: 3px; display: grid; gap: .5rem; }
+  .calendario .opcao { padding: .4rem .25rem; min-width: 2.25rem; }
+  .calendario .dia { border-color: transparent; }
+  .lista li { display: flex; justify-content: space-between; gap: 1rem; padding-block: .85rem; border-top: 1px solid var(--linha); }
+  .lista b { color: var(--ouro); }
+  .painel { border: 1px solid var(--ouro); border-radius: 4px; padding: 1.25rem; display: grid; gap: 1rem; }
+  .resumo div { display: flex; justify-content: space-between; gap: 1rem; padding-block: .35rem; }
+  .resumo dt { color: var(--cinza); }
+  .aviso { border-left: 3px solid var(--ouro); padding: .5rem .75rem; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
+
+.admin-wrap { max-width: 68rem; margin: auto; padding: 2rem 1.25rem 4rem; display: grid; gap: 1.25rem; }
+.admin-top, .admin-controls, .admin-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; }
+.admin-top h1 { font-size: clamp(2rem, 5vw, 3.5rem); }
+.admin-kicker { color: var(--ouro); letter-spacing: .18em; font-size: .75rem; }
+.admin-controls input { width: auto; }
+.admin-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: .75rem; }
+.admin-card { border: 1px solid var(--linha); border-radius: 5px; background: #111; padding: 1rem; }
+.admin-card strong { display: block; font-size: 1.5rem; color: var(--ouro); }
+.admin-row { width: 100%; cursor: pointer; }
+.admin-row span, .admin-row small { display: block; }
