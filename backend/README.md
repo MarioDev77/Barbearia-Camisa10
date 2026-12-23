@@ -34,3 +34,7 @@ O banco calcula preço e duração e impede sobreposições. O prazo inicial de 
 
     npm test
     npm run build
+
+## Variáveis (v15)
+
+Além das anteriores: PHONE_KEY, SESSION_SECRET, PROXY_SECRET (o mesmo no frontend) e, opcional, MIGRATE_DATABASE_URL.

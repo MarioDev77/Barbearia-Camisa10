@@ -18,3 +18,10 @@ export function bookingInput(value: unknown) {
       typeof data.time !== "string" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(data.time)) return null;
   return { name, phone, serviceId: data.serviceId, date: data.date, time: data.time };
 }
+
+// O site oferece 30 dias (hoje + 29). O servidor exige o mesmo limite.
+export function withinHorizon(date: string, now = new Date()) {
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(now);
+  const days = (Date.parse(date) - Date.parse(today)) / 86_400_000;
+  return days >= 0 && days <= 29;
+}

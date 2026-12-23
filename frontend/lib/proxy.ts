@@ -34,6 +34,13 @@ export async function proxyToBackend(
     headers.set("authorization", `Bearer ${token}`);
   }
 
+  // permite ao backend limitar tentativas por visitante, e não pelo IP da Vercel
+  const clientIp = request.headers.get("x-real-ip") ?? request.headers.get("x-forwarded-for")?.split(",")[0].trim();
+  if (process.env.PROXY_SECRET && clientIp) {
+    headers.set("x-proxy-secret", process.env.PROXY_SECRET);
+    headers.set("x-client-ip", clientIp);
+  }
+
   try {
     const url = `${backendUrl.replace(/\/+$/, "")}/${route}${request.nextUrl.search}`;
     const hasBody = !["GET", "HEAD"].includes(request.method);

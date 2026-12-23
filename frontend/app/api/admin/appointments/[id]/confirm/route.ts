@@ -8,10 +8,10 @@ type Ctx = { params: Promise<{ id: string }> };
 
 export async function POST(request: NextRequest, context: Ctx) {
   const { id } = await context.params;
-  return proxyToBackend(request, `admin/appointments/${id}/confirm`);
+  return proxyToBackend(request, `admin/appointments/${encodeURIComponent(id)}/confirm`);
 }
 
 export async function PATCH(request: NextRequest, context: Ctx) {
   const { id } = await context.params;
-  return proxyToBackend(request, `admin/appointments/${id}/confirm`);
+  return proxyToBackend(request, `admin/appointments/${encodeURIComponent(id)}/confirm`);
 }

@@ -8,10 +8,10 @@ type Ctx = { params: Promise<{ id: string }> };
 
 export async function POST(request: NextRequest, context: Ctx) {
   const { id } = await context.params;
-  return proxyToBackend(request, `appointments/${id}/cancel`);
+  return proxyToBackend(request, `appointments/${encodeURIComponent(id)}/cancel`);
 }
 
 export async function GET(request: NextRequest, context: Ctx) {
   const { id } = await context.params;
-  return proxyToBackend(request, `appointments/${id}/cancel`);
+  return proxyToBackend(request, `appointments/${encodeURIComponent(id)}/cancel`);
 }

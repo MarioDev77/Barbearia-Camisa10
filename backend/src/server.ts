@@ -3,16 +3,20 @@ import express from "express";
 import { demoMode, pool, phones } from "./database.js";
 import { checkPassword, configured, createToken, validToken } from "./auth.js";
 import { admin, listBarbers } from "./admin.js";
-import { bookingInput, validDate, validId } from "./validation.js";
+import { clientIp, limiter } from "./limit.js";
+import { bookingInput, withinHorizon, validDate, validId } from "./validation.js";
 
 const app = express();
-app.use("/admin/barbers", express.json({ limit: "300kb" })); // foto
-app.use(express.json({ limit: "16kb" }));
+app.disable("x-powered-by");
+app.set("trust proxy", 1); // um proxy na frente (Railway)
+const smallBody = express.json({ limit: "16kb" });
+// o corpo maior (foto do barbeiro) só é lido depois do login
+app.use((req, res, next) => req.path.toLowerCase().startsWith("/admin/barbers") ? next() : smallBody(req, res, next));
 
 app.get("/meta", (_req, res) => res.json({ demo: demoMode }));
 
 app.get("/health", async (_req, res) => {
-  await pool.query("select 1");
+  await pool.query("select 1 from barbers limit 1"); // falha se as tabelas não existirem
   res.json({ status: "ok" });
 });
 
@@ -41,18 +45,33 @@ app.get("/availability", async (req, res) => {
   res.json({ date, times: result.rows.map(row => row.time) });
 });
 
+const bookings = limiter(10, 60 * 60 * 1000);
 app.post("/appointments", async (req, res) => {
+  const ip = clientIp(req);
+  if (bookings.blocked(ip)) {
+    res.status(429).json({ error: "Muitos agendamentos seguidos. Tente mais tarde." });
+    return;
+  }
   const input = bookingInput(req.body);
   if (!input) {
     res.status(400).json({ error: "Dados de agendamento inválidos." });
     return;
   }
+  if (!withinHorizon(input.date)) {
+    res.status(400).json({ error: "Escolha uma data nos próximos 30 dias." });
+    return;
+  }
+  bookings.add(ip);
   try {
     const result = await pool.query("select id, service_name, appointment_date::text, start_time::text, total_price, (select duration_minutes from services where id=$1) as duration_minutes from book_appointment($1::uuid, $2::date, $3::time, $4, $5, $6, $7::uuid)",
       [input.serviceId, input.date, input.time, input.name, phones.encrypt(input.phone), phones.hash(input.phone), await barberOrDefault(req.body.barberId)]);
     res.status(201).json(result.rows[0]);
   } catch (error) {
     const code = (error as { code?: string }).code;
+    if (code === "P0002") {
+      res.status(409).json({ error: "Este celular já tem 3 horários em aberto." });
+      return;
+    }
     if (code === "P0001" || code === "23P01") {
       res.status(409).json({ error: "Horário indisponível ou serviço inativo." });
       return;
@@ -73,24 +92,20 @@ app.post("/appointments/lookup", async (req, res) => {
 });
 
 // Busca pelo celular. O limite dificulta que alguém teste vários números.
-const searches = new Map<string, number>();
-let searchWindow = 0;
-let searchTotal = 0;
+const searches = limiter(15, 15 * 60 * 1000);
 app.post("/appointments/by-phone", async (req, res) => {
   const phone = typeof req.body?.phone === "string" ? req.body.phone.replace(/\D/g, "") : "";
   if (!/^\d{10,11}$/.test(phone)) {
     res.status(400).json({ error: "Digite o celular com DDD." });
     return;
   }
-  if (Date.now() - searchWindow > 15 * 60 * 1000) { searches.clear(); searchTotal = 0; searchWindow = Date.now(); }
-  const hash = phones.hash(phone);
-  const count = (searches.get(hash) ?? 0) + 1;
-  if (count > 10 || searchTotal >= 200) {
+  const ip = clientIp(req);
+  if (searches.blocked(ip)) {
     res.status(429).json({ error: "Muitas buscas. Aguarde alguns minutos." });
     return;
   }
-  searches.set(hash, count);
-  searchTotal++;
+  searches.add(ip);
+  const hash = phones.hash(phone);
   const result = await pool.query("select s.name as service, a.appointment_date::text as date, a.start_time::text as time, a.total_price, a.whatsapp_confirmed_at is not null as confirmed_by_barber from appointments a join services s on s.id=a.service_id join clients c on c.id=a.client_id where c.phone_hash=$1 and a.status='confirmed' and a.appointment_date >= (now() at time zone 'America/Sao_Paulo')::date order by a.appointment_date, a.start_time limit 20", [hash]);
   res.set("Cache-Control", "no-store").json(result.rows);
 });
@@ -109,8 +124,9 @@ app.post("/appointments/:id/cancel", async (req, res) => {
 });
 
 // Área administrativa: exige ADMIN_PASSWORD (mínimo de 12 caracteres).
-let failures = 0;
-let windowStart = 0;
+const failures = limiter(10, 15 * 60 * 1000);
+// chave da sessão: com SESSION_SECRET, um token vazado não serve para adivinhar a senha
+const sessionKey = (password: string) => (process.env.SESSION_SECRET ?? "") + password;
 
 app.post("/admin/login", (req, res) => {
   const password = process.env.ADMIN_PASSWORD;
@@ -118,37 +134,40 @@ app.post("/admin/login", (req, res) => {
     res.status(503).json({ error: "Defina ADMIN_PASSWORD no backend com pelo menos 12 caracteres." });
     return;
   }
-  if (Date.now() - windowStart > 15 * 60 * 1000) { failures = 0; windowStart = Date.now(); }
-  if (failures >= 10) {
+  const ip = clientIp(req);
+  if (failures.blocked(ip)) {
     res.status(429).json({ error: "Muitas tentativas. Aguarde 15 minutos." });
     return;
   }
   if (!checkPassword(req.body?.password, password)) {
-    failures++;
+    failures.add(ip);
+    console.warn("[login] senha incorreta, ip", ip);
     res.status(401).json({ error: "Senha incorreta." });
     return;
   }
-  failures = 0;
-  res.json({ token: createToken(password) });
+  failures.clear(ip);
+  res.json({ token: createToken(sessionKey(password)) });
 });
 
 app.use("/admin", (req, res, next) => {
+  res.set("Cache-Control", "no-store");
   const password = process.env.ADMIN_PASSWORD;
   const token = req.get("authorization")?.replace(/^Bearer /, "") ?? "";
-  if (!configured(password) || !validToken(token, password)) {
+  if (!configured(password) || !validToken(token, sessionKey(password))) {
     res.status(401).json({ error: "Entre com a senha para continuar." });
     return;
   }
   next();
 });
 
+app.use("/admin/barbers", express.json({ limit: "300kb" }));
 app.use("/admin", admin);
 
 app.get("/admin/overview", async (req, res) => {
   const today = (await pool.query("select (now() at time zone 'America/Sao_Paulo')::date::text as date")).rows[0].date;
   const month = typeof req.query.month === "string" && /^20\d\d-(0[1-9]|1[0-2])$/.test(req.query.month) ? req.query.month : today.slice(0, 7);
   // Inclui 6 dias antes e depois para a visão semanal na virada do mês.
-  const result = await pool.query("select a.id, c.name, c.phone, s.name as service, a.barber_name, a.appointment_date::text as date, a.start_time::text as time, a.end_time::text as end_time, a.status, a.total_price, a.paid_amount, a.whatsapp_confirmed_at is not null as confirmed_by_barber from appointments a join clients c on c.id=a.client_id join services s on s.id=a.service_id where a.appointment_date >= $1::date - 6 and a.appointment_date < $1::date + interval '1 month 6 days' order by a.appointment_date, a.start_time", [month + "-01"]);
+  const result = await pool.query("select a.id, coalesce(a.client_name, c.name) as name, c.phone, s.name as service, a.barber_name, a.appointment_date::text as date, a.start_time::text as time, a.end_time::text as end_time, a.status, a.total_price, a.paid_amount, a.whatsapp_confirmed_at is not null as confirmed_by_barber from appointments a join clients c on c.id=a.client_id join services s on s.id=a.service_id where a.appointment_date >= $1::date - 6 and a.appointment_date < $1::date + interval '1 month 6 days' order by a.appointment_date, a.start_time", [month + "-01"]);
   const appointments = result.rows.map(row => {
     try { return { ...row, phone: phones.decrypt(row.phone) }; }
     catch { return { ...row, phone: null }; }
@@ -163,16 +182,15 @@ app.post("/admin/appointments/:id/confirm", async (req, res) => {
 });
 app.post("/admin/appointments/:id/status", async (req, res) => {
   const { status, paidAmount } = req.body ?? {};
-  if (!validId(req.params.id) || !["completed", "cancelled", "confirmed"].includes(status) ||
-      typeof paidAmount !== "number" || !Number.isFinite(paidAmount) || paidAmount < 0) {
+  if (!validId(req.params.id) || !["completed", "cancelled"].includes(status) ||
+      typeof paidAmount !== "number" || !Number.isFinite(paidAmount) || paidAmount < 0 || paidAmount > 100000) {
     res.status(400).json({ error: "Dados inválidos." });
     return;
   }
-  try {
-    const result = await pool.query("update appointments set status=$2, paid_amount=$3 where id=$1 returning id", [req.params.id, status, paidAmount]);
-    if (!result.rows.length) { res.status(404).json({ error: "Agendamento não encontrado." }); return; }
-    res.json({ updated: true });
-  } catch { res.status(409).json({ error: "Conflito de horário." }); }
+  // aberto -> concluído ou cancelado; concluído -> só corrige o valor; cancelado não volta
+  const result = await pool.query("update appointments set status=$2, paid_amount=$3 where id=$1 and (status='confirmed' or (status='completed' and $2='completed')) returning id", [req.params.id, status, paidAmount]);
+  if (!result.rows.length) { res.status(409).json({ error: "Este agendamento não permite essa mudança." }); return; }
+  res.json({ updated: true });
 });
 
 app.use((error: Error, req: express.Request, res: express.Response, _next: express.NextFunction) => {
@@ -181,8 +199,14 @@ app.use((error: Error, req: express.Request, res: express.Response, _next: expre
     res.status(400).json({ error: "JSON inválido." });
     return;
   }
+  if ((error as { type?: string }).type === "entity.too.large") {
+    res.status(413).json({ error: "Arquivo grande demais." });
+    return;
+  }
   res.status(500).json({ error: "Não foi possível concluir a operação." });
 });
 
+if (!demoMode && !process.env.PROXY_SECRET) console.warn("[aviso] defina PROXY_SECRET no backend e no frontend para limitar por visitante");
+if (!demoMode && !process.env.SESSION_SECRET) console.warn("[aviso] defina SESSION_SECRET");
 const port = Number(process.env.PORT || 4318);
 app.listen(port, demoMode ? "127.0.0.1" : "0.0.0.0", () => console.log(`API Camisa 10 na porta ${port}`));

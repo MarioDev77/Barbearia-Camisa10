@@ -15,3 +15,7 @@ Sem `DATABASE_URL`, o backend utiliza uma base local de demonstração. O painel
 ## Testes
 
 Em `backend`, execute `npm test` e `npm run build`. Em `frontend`, execute `npm run build`.
+
+## Segurança e publicação (v15)
+
+Veja RELATORIO-AUDITORIA.md. O backend aplica as migrações ao iniciar com `npm start`.
