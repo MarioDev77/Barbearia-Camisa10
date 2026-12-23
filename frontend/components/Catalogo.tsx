@@ -2,7 +2,8 @@
 import { useEffect, useState } from "react";
 import Agendamento from "./Agendamento";
 import MeusAgendamentos from "./MeusAgendamentos";
-import { api, type Service, type Hours } from "@/lib/api";
+import FotoBarbeiro from "./FotoBarbeiro";
+import { api, type Service, type Hours, type Barber } from "@/lib/api";
 import { diasSemana, loja } from "@/lib/config";
 import { reais } from "@/lib/agenda";
 
@@ -11,7 +12,7 @@ type Aba = (typeof abas)[number][0];
 const curto = (h: string) => h.slice(0, 5);
 
 export default function Catalogo() {
-  const [data, setData] = useState<{ services: Service[]; hours: Hours[]; demo: boolean }>();
+  const [data, setData] = useState<{ services: Service[]; hours: Hours[]; barbers: Barber[]; demo: boolean }>();
   const [error, setError] = useState("");
   const [aba, setAba] = useState<Aba>("agendar");
   const [hoje, setHoje] = useState<number>();
@@ -19,8 +20,8 @@ export default function Catalogo() {
   useEffect(() => {
     const dia = new Intl.DateTimeFormat("en-US", { timeZone: "America/Sao_Paulo", weekday: "short" }).format(new Date());
     setHoje(["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(dia));
-    Promise.all([api<Service[]>("services"), api<Hours[]>("business-hours"), api<{ demo: boolean }>("meta")])
-      .then(([services, hours, meta]) => setData({ services, hours, demo: meta.demo }))
+    Promise.all([api<Service[]>("services"), api<Hours[]>("business-hours"), api<{ demo: boolean }>("meta"), api<Barber[]>("barbers")])
+      .then(([services, hours, meta, barbers]) => setData({ services, hours, barbers, demo: meta.demo }))
       .catch(e => setError(e.message));
   }, []);
 
@@ -42,8 +43,8 @@ export default function Catalogo() {
 
     <main className="pagina grade">
       <div className="heroi">
-        <span className="numero" aria-hidden="true">10</span>
-        <img src="/logo.png" alt="" />
+        <video className="bandeira" src="/bandeira.mp4" poster="/bandeira.jpg" autoPlay muted loop playsInline aria-hidden="true"
+          ref={v => { if (v && matchMedia("(prefers-reduced-motion: reduce)").matches) { v.autoplay = false; v.pause(); } }} />
         <h1>Barbearia Camisa&nbsp;10</h1>
         <p>{loja.endereco}</p>
         <button className="btn" onClick={() => abrir("agendar")}>Agendar horário</button>
@@ -58,7 +59,7 @@ export default function Catalogo() {
         {data && <>
           {data.demo && <p className="aviso mb-4">Demonstração local: serviços e preços de exemplo.</p>}
           {/* o formulário fica montado para não perder o que foi preenchido */}
-          <div className="conteudo-aba" hidden={aba !== "agendar"}><Agendamento services={data.services} hours={data.hours} /></div>
+          <div className="conteudo-aba" hidden={aba !== "agendar"}><Agendamento services={data.services} hours={data.hours} barbers={data.barbers} /></div>
           {aba === "servicos" && <div className="conteudo-aba">
             <ul className="lista">{data.services.map(s => <li key={s.id}>
               <span>{s.name}<small className="block">{s.description} {s.duration_minutes} min</small></span><b>{reais(s.price)}</b>
@@ -66,8 +67,10 @@ export default function Catalogo() {
             {!data.services.length && <p>Nenhum serviço cadastrado.</p>}
           </div>}
           {aba === "profissionais" && <div className="conteudo-aba">
-            <ul className="lista"><li><span>Arthur Mendes<small className="block">Barbeiro</small></span>
-              <button className="btn compacto" onClick={() => abrir("agendar")}>Agendar</button></li></ul>
+            <ul className="lista">{data.barbers.map(b => <li key={b.id} className="items-center">
+              <span className="flex items-center gap-4"><FotoBarbeiro barbeiro={b} />{b.name}</span>
+              <button className="btn compacto" onClick={() => abrir("agendar")}>Agendar</button>
+            </li>)}</ul>
           </div>}
           {aba === "meus" && <div className="conteudo-aba"><MeusAgendamentos /></div>}
         </>}

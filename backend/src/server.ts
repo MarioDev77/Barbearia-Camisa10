@@ -2,9 +2,11 @@ import "dotenv/config";
 import express from "express";
 import { demoMode, pool, phones } from "./database.js";
 import { checkPassword, configured, createToken, validToken } from "./auth.js";
+import { admin, listBarbers } from "./admin.js";
 import { bookingInput, validDate, validId } from "./validation.js";
 
 const app = express();
+app.use("/admin/barbers", express.json({ limit: "300kb" })); // foto
 app.use(express.json({ limit: "16kb" }));
 
 app.get("/meta", (_req, res) => res.json({ demo: demoMode }));
@@ -24,13 +26,18 @@ app.get("/business-hours", async (_req, res) => {
   res.json(result.rows);
 });
 
+app.get("/barbers", async (_req, res) => res.json(await listBarbers(true)));
+
+// sem barberId (site antigo em cache), usa o primeiro barbeiro ativo
+const barberOrDefault = async (id: unknown) => validId(id) ? id : (await listBarbers(true))[0]?.id ?? null;
+
 app.get("/availability", async (req, res) => {
   const { serviceId, date } = req.query;
   if (!validId(serviceId) || !validDate(date)) {
     res.status(400).json({ error: "Informe serviceId e date válidos." });
     return;
   }
-  const result = await pool.query("select to_char(slot, 'HH24:MI') as time from available_slots($1::uuid, $2::date) slot", [serviceId, date]);
+  const result = await pool.query("select to_char(slot, 'HH24:MI') as time from available_slots($1::uuid, $2::date, $3::uuid) slot", [serviceId, date, await barberOrDefault(req.query.barberId)]);
   res.json({ date, times: result.rows.map(row => row.time) });
 });
 
@@ -41,8 +48,8 @@ app.post("/appointments", async (req, res) => {
     return;
   }
   try {
-    const result = await pool.query("select id, service_name, appointment_date::text, start_time::text, total_price, (select duration_minutes from services where id=$1) as duration_minutes from book_appointment($1::uuid, $2::date, $3::time, $4, $5, $6)",
-      [input.serviceId, input.date, input.time, input.name, phones.encrypt(input.phone), phones.hash(input.phone)]);
+    const result = await pool.query("select id, service_name, appointment_date::text, start_time::text, total_price, (select duration_minutes from services where id=$1) as duration_minutes from book_appointment($1::uuid, $2::date, $3::time, $4, $5, $6, $7::uuid)",
+      [input.serviceId, input.date, input.time, input.name, phones.encrypt(input.phone), phones.hash(input.phone), await barberOrDefault(req.body.barberId)]);
     res.status(201).json(result.rows[0]);
   } catch (error) {
     const code = (error as { code?: string }).code;
@@ -134,6 +141,8 @@ app.use("/admin", (req, res, next) => {
   }
   next();
 });
+
+app.use("/admin", admin);
 
 app.get("/admin/overview", async (req, res) => {
   const today = (await pool.query("select (now() at time zone 'America/Sao_Paulo')::date::text as date")).rows[0].date;

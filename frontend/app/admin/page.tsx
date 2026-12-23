@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { reais } from "@/lib/agenda";
+import Ajustes from "@/components/Ajustes";
 
 type Appointment = { id: string; name: string; phone: string | null; service: string; barber_name: string; date: string; time: string;
   end_time: string; status: string; total_price: string; paid_amount: string; confirmed_by_barber: boolean };
@@ -24,7 +25,7 @@ function whatsapp(a: Appointment) {
 export default function Admin() {
   const [data, setData] = useState<Overview>();
   const [date, setDate] = useState("");
-  const [tab, setTab] = useState<"agenda" | "financeiro">("agenda");
+  const [tab, setTab] = useState<"agenda" | "financeiro" | "barbeiros" | "servicos" | "funcionamento">("agenda");
   const [period, setPeriod] = useState<"day" | "week" | "month">("day");
   const [error, setError] = useState("");
   const [open, setOpen] = useState("");
@@ -104,7 +105,11 @@ export default function Admin() {
       <nav className="admin-tabs">
         <button aria-pressed={tab === "agenda"} onClick={() => setTab("agenda")}>Agenda</button>
         <button aria-pressed={tab === "financeiro"} onClick={() => setTab("financeiro")}>Financeiro</button>
+        <button aria-pressed={tab === "barbeiros"} onClick={() => setTab("barbeiros")}>Barbeiros</button>
+        <button aria-pressed={tab === "servicos"} onClick={() => setTab("servicos")}>Serviços e preços</button>
+        <button aria-pressed={tab === "funcionamento"} onClick={() => setTab("funcionamento")}>Funcionamento</button>
       </nav>
+      {tab !== "agenda" && tab !== "financeiro" ? <Ajustes key={tab} aba={tab} falhar={fail} /> : <>
       <div className="admin-controls">
         {tab === "agenda" ? <div className="flex gap-2">{([["day", "Dia"], ["week", "Semana"], ["month", "Mês"]] as const).map(([v, l]) =>
           <button key={v} className="opcao" aria-pressed={period === v} onClick={() => setPeriod(v)}>{l}</button>)}</div> : <b>Resumo do mês</b>}
@@ -154,6 +159,7 @@ export default function Admin() {
         </div>)}</section>}
         {!!byDay.length && <section><h2>Por dia</h2><ul className="lista">{byDay.map(([day, value]) =>
           <li key={day}><span>{br(day)}</span><b>{reais(value)}</b></li>)}</ul></section>}
+      </>}
       </>}
     </>}
   </main>;

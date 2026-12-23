@@ -1,15 +1,16 @@
 "use client";
 import { useEffect, useState } from "react";
 import Calendario from "./Calendario";
+import FotoBarbeiro from "./FotoBarbeiro";
 import { salvarCodigo } from "./MeusAgendamentos";
 import { loja } from "@/lib/config";
 import { chave, reais } from "@/lib/agenda";
-import { api, type Service, type Hours, type Booking } from "@/lib/api";
+import { api, type Service, type Hours, type Booking, type Barber } from "@/lib/api";
 
-export default function Agendamento({ services, hours }: { services: Service[]; hours: Hours[] }) {
+export default function Agendamento({ services, hours, barbers }: { services: Service[]; hours: Hours[]; barbers: Barber[] }) {
   const [dias, setDias] = useState<Date[]>([]);
   const [servico, setServico] = useState<Service>();
-  const [barbeiro, setBarbeiro] = useState("Arthur Mendes");
+  const [barbeiro, setBarbeiro] = useState<Barber | undefined>(barbers.length === 1 ? barbers[0] : undefined);
   const [dia, setDia] = useState<Date>();
   const [inicio, setInicio] = useState("");
   const [livres, setLivres] = useState<string[]>([]);
@@ -29,38 +30,38 @@ export default function Agendamento({ services, hours }: { services: Service[]; 
 
   useEffect(() => {
     setLivres([]);
-    if (!servico || !dia) return;
+    if (!servico || !dia || !barbeiro) return;
     let active = true;
-    api<{ times: string[] }>("availability?serviceId=" + servico.id + "&date=" + chave(dia))
+    api<{ times: string[] }>("availability?serviceId=" + servico.id + "&date=" + chave(dia) + "&barberId=" + barbeiro.id)
       .then(r => { if (active) { setLivres(r.times); setErro(""); } })
       .catch(e => { if (active) setErro(e.message); });
     return () => { active = false; };
-  }, [servico, dia]);
+  }, [servico, dia, barbeiro]);
 
   async function confirmar() {
-    if (!servico || !dia || !inicio || busy) return;
+    if (!servico || !dia || !barbeiro || !inicio || busy) return;
     setBusy(true); setErro("");
     try {
-      const result = await api<Booking>("appointments", { serviceId: servico.id, date: chave(dia), time: inicio, name: nome, phone: fone, barberName: barbeiro });
+      const result = await api<Booking>("appointments", { serviceId: servico.id, date: chave(dia), time: inicio, name: nome, phone: fone, barberId: barbeiro.id });
       setBooking(result);
       salvarCodigo(result.id);
     } catch (e) {
       setErro(e instanceof Error ? e.message : "Falha ao agendar.");
       setRevisar(false); setInicio("");
-      api<{ times: string[] }>("availability?serviceId=" + servico.id + "&date=" + chave(dia))
+      api<{ times: string[] }>("availability?serviceId=" + servico.id + "&date=" + chave(dia) + "&barberId=" + barbeiro.id)
         .then(r => setLivres(r.times)).catch(() => setLivres([]));
     } finally { setBusy(false); }
   }
 
   function reiniciar() {
-    setServico(undefined); setBarbeiro("Arthur Mendes"); setDia(undefined); setInicio(""); setNome(""); setFone("");
+    setServico(undefined); setBarbeiro(barbers.length === 1 ? barbers[0] : undefined); setDia(undefined); setInicio(""); setNome(""); setFone("");
     setRevisar(false); setBooking(undefined); setErro("");
   }
 
   if (booking) return <div className="painel" role="status">
     <h3>Horário confirmado</h3>
     <p>{loja.nome} · {booking.service_name}</p>
-    <p>Barbeiro: <strong>Arthur Mendes</strong></p>
+    <p>Barbeiro: <strong>{barbeiro?.name}</strong></p>
     <p>{booking.appointment_date.split("-").reverse().join("/")} às {booking.start_time.slice(0,5)}</p>
     <p>{booking.duration_minutes} min · {reais(Number(booking.total_price))}</p>
     <p>Código do agendamento <strong className="break-all">{booking.id}</strong></p>
@@ -70,7 +71,7 @@ export default function Agendamento({ services, hours }: { services: Service[]; 
   if (revisar) return <div className="painel">
     <h3>Confira seus dados</h3>
     <dl className="resumo">
-      {([["Serviço", servico?.name], ["Data", dia?.toLocaleDateString("pt-BR")], ["Horário", inicio],
+      {([["Serviço", servico?.name], ["Barbeiro", barbeiro?.name], ["Data", dia?.toLocaleDateString("pt-BR")], ["Horário", inicio],
         ["Cliente", nome], ["Telefone", fone], ["Duração", servico?.duration_minutes + " min"],
         ["Valor", reais(servico?.price ?? 0)]]).map(([k,v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
     </dl>
@@ -89,18 +90,16 @@ export default function Agendamento({ services, hours }: { services: Service[]; 
       </button>)}</div>
     </fieldset>
     {servico && <fieldset><legend>2. Escolha o barbeiro</legend>
-      <button type="button" className="barbeiro-card" aria-pressed={barbeiro === "Arthur Mendes"}
-        onClick={() => setBarbeiro("Arthur Mendes")}>
-        <div className="barbeiro-foto" aria-label="Espaço reservado para foto de Arthur Mendes">
-          <svg viewBox="0 0 64 64" role="img" aria-hidden="true"><circle cx="32" cy="21" r="12"/><path d="M10 58c1-13 9-21 22-21s21 8 22 21"/></svg>
-          <span>Foto do barbeiro</span>
-        </div>
-        <span className="barbeiro-dados"><b>Arthur Mendes</b><small>Barbeiro disponível</small></span>
-        <span className="barbeiro-check" aria-hidden="true">✓</span>
-      </button>
+      <div className="grid gap-2">{barbers.map(b => <button type="button" key={b.id} className="barbeiro-card" aria-pressed={barbeiro?.id === b.id}
+        onClick={() => { setBarbeiro(b); setDia(undefined); setInicio(""); }}>
+        <FotoBarbeiro barbeiro={b} />
+        <span className="barbeiro-dados"><b>{b.name}</b><small>Barbeiro</small></span>
+        {barbeiro?.id === b.id && <span className="barbeiro-check" aria-hidden="true">✓</span>}
+      </button>)}</div>
+      {!barbers.length && <p>Nenhum barbeiro disponível no momento.</p>}
     </fieldset>}
     {servico && barbeiro && <fieldset><legend>3. Escolha o dia</legend>
-      <Calendario dias={dias} diasAbertos={hours.filter(h => h.is_open).map(h => h.weekday)} valor={dia}
+      <Calendario dias={dias} diasAbertos={hours.filter(h => h.is_open && barbeiro.work_days.includes(h.weekday)).map(h => h.weekday)} valor={dia}
         aoEscolher={d => { setDia(d); setInicio(""); }} />
     </fieldset>}
     {servico && barbeiro && dia && <fieldset><legend>4. Escolha o horário</legend>

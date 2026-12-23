@@ -4,6 +4,7 @@ import { readFile, mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
 import { phoneCrypto, encryptOldPhones } from "./phone.js";
 import { repairSql } from "./repair.js";
+import { barbersSql } from "./barbers-sql.js";
 
 export const demoMode = !process.env.DATABASE_URL;
 if (demoMode && process.env.NODE_ENV === "production") throw new Error("DATABASE_URL necessária em produção.");
@@ -17,6 +18,7 @@ async function connect(): Promise<Database> {
     const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
     try {
       await pool.query(repairSql);
+      await pool.query(barbersSql);
       await encryptOldPhones((sql, values) => pool.query(sql, values), phones);
       console.log("[banco] esquema conferido");
     } catch (error) {
@@ -41,6 +43,8 @@ async function connect(): Promise<Database> {
   }
   const column = await db.query("select 1 from information_schema.columns where table_name='clients' and column_name='phone_hash'");
   if (!column.rows.length) await db.exec(await readFile(resolve("railway/migrations/003_telefone_criptografado.sql"), "utf8"));
+  await db.exec(repairSql);
+  await db.exec(barbersSql);
   await encryptOldPhones((sql, values) => db.query(sql, values), phones);
   return { query: (sql, values) => db.query(sql, values) };
 }
