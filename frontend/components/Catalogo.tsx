@@ -6,41 +6,94 @@ import { api, type Service, type Hours } from "@/lib/api";
 import { diasSemana, loja } from "@/lib/config";
 import { reais } from "@/lib/agenda";
 
+const abas = [["agendar", "Agendar"], ["servicos", "Serviços"], ["profissionais", "Profissionais"], ["meus", "Meus agendamentos"]] as const;
+type Aba = (typeof abas)[number][0];
+const curto = (h: string) => h.slice(0, 5);
+
 export default function Catalogo() {
   const [data, setData] = useState<{ services: Service[]; hours: Hours[]; demo: boolean }>();
   const [error, setError] = useState("");
-  const [aba, setAba] = useState<"agendar" | "meus">("agendar");
+  const [aba, setAba] = useState<Aba>("agendar");
+  const [hoje, setHoje] = useState<number>();
+
   useEffect(() => {
-    Promise.all([api<Service[]>("services"), api<Hours[]>("business-hours"), api<{demo: boolean}>("meta")])
+    const dia = new Intl.DateTimeFormat("en-US", { timeZone: "America/Sao_Paulo", weekday: "short" }).format(new Date());
+    setHoje(["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(dia));
+    Promise.all([api<Service[]>("services"), api<Hours[]>("business-hours"), api<{ demo: boolean }>("meta")])
       .then(([services, hours, meta]) => setData({ services, hours, demo: meta.demo }))
       .catch(e => setError(e.message));
   }, []);
-  return <main className="wrap">
-    {error && <p className="aviso" role="alert">{error}</p>}
-    {!data && !error && <p>Carregando serviços...</p>}
-    {data && <>
-      {data.demo && <p className="aviso mt-4">Demonstração local · serviços e preços de exemplo.</p>}
-      <section><h2>Serviços</h2><ul className="lista">
-        {data.services.map(s => <li key={s.id}><span>{s.name} <small>{s.duration_minutes} min</small></span><b>{reais(s.price)}</b></li>)}
-      </ul>{!data.services.length && <p>Nenhum serviço cadastrado.</p>}</section>
-      <section id="agendar">
-        <div className="abas">
-          <button className="opcao" aria-pressed={aba === "agendar"} onClick={() => setAba("agendar")}>Agendar</button>
-          <button className="opcao" aria-pressed={aba === "meus"} onClick={() => setAba("meus")}>Meus agendamentos</button>
+
+  function abrir(nova: Aba) {
+    setAba(nova);
+    document.getElementById("conteudo")?.scrollIntoView({ block: "start" });
+  }
+
+  return <>
+    <header className="topo"><div className="pagina topo-linha">
+      <span className="marca">Camisa 10</span>
+      <nav aria-label="Principal">
+        <button onClick={() => abrir("servicos")}>Serviços</button>
+        <button onClick={() => abrir("profissionais")}>Profissionais</button>
+        <button onClick={() => abrir("meus")}>Meus agendamentos</button>
+      </nav>
+      <button className="btn compacto" onClick={() => abrir("agendar")}>Agendar</button>
+    </div></header>
+
+    <main className="pagina grade">
+      <div className="heroi">
+        <span className="numero" aria-hidden="true">10</span>
+        <img src="/logo.png" alt="" />
+        <h1>Barbearia Camisa&nbsp;10</h1>
+        <p>{loja.endereco}</p>
+        <button className="btn" onClick={() => abrir("agendar")}>Agendar horário</button>
+      </div>
+
+      <div className="principal" id="conteudo">
+        <div className="navegacao" role="group" aria-label="Seções">
+          {abas.map(([id, nome]) => <button key={id} aria-pressed={aba === id} onClick={() => setAba(id)}>{nome}</button>)}
         </div>
-        {/* o formulário fica montado para não perder o que foi preenchido */}
-        <div hidden={aba !== "agendar"}><Agendamento services={data.services} hours={data.hours} /></div>
-        {aba === "meus" && <MeusAgendamentos />}
-      </section>
-      <section><h2>Funcionamento</h2><ul className="lista">
-        {data.hours.map(h => <li key={h.weekday}><span>{diasSemana[h.weekday]}</span><span>
-          {h.is_open ? h.opening_time.slice(0,5) + " às " + h.closing_time.slice(0,5) +
-            (h.break_start && h.break_end ? " · pausa " + h.break_start.slice(0,5) + " às " + h.break_end.slice(0,5) : "") : "Fechado"}
-        </span></li>)}
-      </ul></section>
-    </>}
-    <footer><p>{loja.endereco}</p><p>{loja.telefone}</p>
-      {data?.demo && <a className="underline" href="/admin">Painel administrativo de demonstração</a>}
-    </footer>
-  </main>;
+        {error && <p className="aviso" role="alert">{error}</p>}
+        {!data && !error && <p>Carregando...</p>}
+        {data && <>
+          {data.demo && <p className="aviso mb-4">Demonstração local: serviços e preços de exemplo.</p>}
+          {/* o formulário fica montado para não perder o que foi preenchido */}
+          <div className="conteudo-aba" hidden={aba !== "agendar"}><Agendamento services={data.services} hours={data.hours} /></div>
+          {aba === "servicos" && <div className="conteudo-aba">
+            <ul className="lista">{data.services.map(s => <li key={s.id}>
+              <span>{s.name}<small className="block">{s.description} {s.duration_minutes} min</small></span><b>{reais(s.price)}</b>
+            </li>)}</ul>
+            {!data.services.length && <p>Nenhum serviço cadastrado.</p>}
+          </div>}
+          {aba === "profissionais" && <div className="conteudo-aba">
+            <ul className="lista"><li><span>Arthur Mendes<small className="block">Barbeiro</small></span>
+              <button className="btn compacto" onClick={() => abrir("agendar")}>Agendar</button></li></ul>
+          </div>}
+          {aba === "meus" && <div className="conteudo-aba"><MeusAgendamentos /></div>}
+        </>}
+      </div>
+
+      <aside className="lateral">
+        <section>
+          <h2>Quem somos</h2>
+          <p>A Camisa 10 é a barbearia para quem gosta de entrar em campo bem arrumado. Cuidamos do corte e da barba com atenção aos detalhes, em um ambiente tranquilo e com hora marcada, para você ser atendido sem pressa e sem fila.</p>
+        </section>
+        <section>
+          <h2>Localização</h2>
+          <p>{loja.endereco}</p>
+          <p>{loja.telefone}</p>
+        </section>
+        {data && <section>
+          <h2>Horário de funcionamento</h2>
+          <ul className="horarios">{data.hours.map(h => <li key={h.weekday} aria-current={h.weekday === hoje ? "date" : undefined}>
+            <span>{diasSemana[h.weekday]}</span>
+            <span>{!h.is_open ? "Fechado" : h.break_start && h.break_end
+              ? <>{curto(h.opening_time)} - {curto(h.break_start)}<br />{curto(h.break_end)} - {curto(h.closing_time)}</>
+              : `${curto(h.opening_time)} - ${curto(h.closing_time)}`}</span>
+          </li>)}</ul>
+        </section>}
+        {data?.demo && <a className="underline" href="/admin">Painel administrativo de demonstração</a>}
+      </aside>
+    </main>
+  </>;
 }
