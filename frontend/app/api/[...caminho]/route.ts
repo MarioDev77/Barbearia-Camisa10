@@ -1,3 +1,4 @@
+/** FIX-BUILD-VERCEL: catch-all vazio [...path] removido — não recriar essa pasta */
 import { NextRequest, NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
