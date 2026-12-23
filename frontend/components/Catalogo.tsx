@@ -85,6 +85,7 @@ export default function Catalogo() {
           <h2>Localização</h2>
           <p>{loja.endereco}</p>
           <p>{loja.telefone}</p>
+          <a className="btn vazado compacto mt-3" href={loja.mapa} target="_blank" rel="noopener noreferrer">Abrir no Google Maps</a>
         </section>
         {data && <section>
           <h2>Horário de funcionamento</h2>
