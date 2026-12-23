@@ -2,9 +2,11 @@ import "dotenv/config";
 import pg from "pg";
 import { readdir, readFile } from "node:fs/promises";
 import { resolve, join } from "node:path";
+import { phoneCrypto, encryptOldPhones } from "./phone.js";
 
 if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL ausente.");
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
+const crypto = phoneCrypto(process.env.PHONE_KEY);
 const client = await pool.connect();
 try {
   await client.query("begin");
@@ -19,6 +21,7 @@ try {
     await client.query("insert into schema_migrations(name) values ($1)", [name]);
     console.log("Migração aplicada:", name);
   }
+  await encryptOldPhones((sql, values) => client.query(sql, values), crypto);
   await client.query("commit");
 } catch (error) {
   await client.query("rollback");

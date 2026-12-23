@@ -3,84 +3,96 @@ import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { reais } from "@/lib/agenda";
 
-type Appointment = { id: string; name: string; phone: string; service: string; date: string; time: string;
-  end_time: string; status: string; total_price: string; paid_amount: string };
-type Overview = { demo: boolean; today: string; appointments: Appointment[] };
-const labels: Record<string, string> = { confirmed: "Confirmado", completed: "Concluído", cancelled: "Cancelado" };
+type Appointment = { id: string; name: string; phone: string | null; service: string; date: string; time: string;
+  end_time: string; status: string; total_price: string; paid_amount: string; confirmed_by_barber: boolean };
+type Overview = { demo: boolean; today: string; month: string; appointments: Appointment[] };
 
+const br = (date: string) => date.split("-").reverse().join("/");
+const situacao = (a: Appointment) => a.status === "cancelled" ? "Cancelado" : a.status === "completed" ? "Concluído"
+  : a.confirmed_by_barber ? "Confirmado" : "A confirmar";
+const soma = (lista: Appointment[], campo: "total_price" | "paid_amount") => lista.reduce((t, a) => t + Number(a[campo]), 0);
 function dayOffset(date: string, offset: number) {
   const d = new Date(date + "T12:00:00Z");
   d.setUTCDate(d.getUTCDate() + offset);
-  return d.toISOString().slice(0,10);
+  return d.toISOString().slice(0, 10);
+}
+function whatsapp(a: Appointment) {
+  const texto = `Olá, ${a.name}! Aqui é da Barbearia Camisa 10. Podemos confirmar seu horário de ${a.service} em ${br(a.date)} às ${a.time.slice(0, 5)}?`;
+  return `https://wa.me/55${a.phone}?text=${encodeURIComponent(texto)}`;
 }
 
 export default function Admin() {
   const [data, setData] = useState<Overview>();
   const [date, setDate] = useState("");
+  const [tab, setTab] = useState<"agenda" | "financeiro">("agenda");
   const [period, setPeriod] = useState<"day" | "week" | "month">("day");
   const [error, setError] = useState("");
-  const [selected, setSelected] = useState<Appointment>();
+  const [open, setOpen] = useState("");
   const [paid, setPaid] = useState("0");
   const [busy, setBusy] = useState(false);
   const [password, setPassword] = useState("");
   const [locked, setLocked] = useState(false);
+  const [reload, setReload] = useState(0);
+  const month = date.slice(0, 7);
 
-  async function load() {
-    const result = await api<Overview>("admin/overview");
-    setData(result);
-    setDate(d => d || (result.appointments.filter(a => a.date >= result.today && a.status !== "cancelled")
-      .map(a => a.date).sort()[0] ?? result.today));
-  }
   function fail(e: unknown) {
     const message = e instanceof Error ? e.message : "Falha ao acessar o painel.";
     if (message === "Entre com a senha para continuar.") {
-      setData(undefined); setSelected(undefined); setLocked(true); setError("");
+      setData(undefined); setLocked(true); setError("");
     } else setError(message);
   }
-  useEffect(() => { load().catch(fail); }, []);
+  useEffect(() => {
+    let active = true;
+    api<Overview>("admin/overview" + (month ? "?month=" + month : ""))
+      .then(r => { if (active) { setData(r); setDate(d => d || r.today); setError(""); } })
+      .catch(e => { if (active) fail(e); });
+    return () => { active = false; };
+  }, [month, reload]);
 
-  async function login(event: React.FormEvent) {
+  async function run(action: () => Promise<unknown>) {
+    setBusy(true); setError("");
+    try { await action(); setReload(n => n + 1); }
+    catch (e) { fail(e); }
+    finally { setBusy(false); }
+  }
+  const login = (event: React.FormEvent) => {
     event.preventDefault();
-    setBusy(true); setError("");
-    try {
-      await api("admin/login", { password });
-      setPassword(""); setLocked(false); await load();
-    } catch (e) { fail(e); }
-    finally { setBusy(false); }
-  }
-
+    run(async () => { await api("admin/login", { password }); setPassword(""); setLocked(false); });
+  };
   async function logout() {
-    try {
-      await api("admin/logout", {});
-      setData(undefined); setSelected(undefined); setLocked(true); setError("");
-    } catch (e) { fail(e); }
+    try { await api("admin/logout", {}); setData(undefined); setLocked(true); setError(""); }
+    catch (e) { fail(e); }
   }
+  const update = (a: Appointment, status: string) => run(async () => {
+    await api("admin/appointments/" + a.id + "/status", { status, paidAmount: status === "completed" ? Number(paid) : Number(a.paid_amount) });
+    setOpen("");
+  });
 
+  const loaded = !!data && data.month === month;
+  const all = loaded ? data.appointments : [];
   const weekday = date ? new Date(date + "T12:00:00Z").getUTCDay() : 0;
-  const start = !date ? "" : period === "week" ? dayOffset(date, -weekday) : period === "month" ? date.slice(0,7) + "-01" : date;
-  const end = !date ? "" : period === "week" ? dayOffset(start, 7) : period === "month" ?
-    (() => { const d = new Date(start + "T12:00:00Z"); d.setUTCMonth(d.getUTCMonth()+1); return d.toISOString().slice(0,10); })() : dayOffset(date, 1);
-  const rows = (data?.appointments ?? []).filter(a => a.date >= start && a.date < end)
-    .sort((a,b) => (a.date + a.time).localeCompare(b.date + b.time));
-  const confirmed = rows.filter(a => a.status === "confirmed");
-  const next = confirmed.find(a => a.date > (data?.today ?? "") || (a.date === (data?.today ?? "") && a.time.slice(0,5) >= new Date().toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" })));
-  const forecast = rows.filter(a => a.status !== "cancelled").reduce((sum,a) => sum + Number(a.total_price), 0);
-  const received = rows.reduce((sum,a) => sum + Number(a.paid_amount), 0);
+  const start = period === "week" && date ? dayOffset(date, -weekday) : date;
+  const end = period === "week" && date ? dayOffset(start, 7) : "";
+  const rows = all.filter(a => period === "month" ? a.date.startsWith(month)
+    : period === "week" ? a.date >= start && a.date < end : a.date === date);
 
-  async function update(status: string) {
-    if (!selected || busy) return;
-    setBusy(true); setError("");
-    try {
-      await api("admin/appointments/" + selected.id + "/status", { status, paidAmount: Number(paid) });
-      setSelected(undefined); await load();
-    } catch (e) { fail(e); }
-    finally { setBusy(false); }
-  }
+  const monthRows = all.filter(a => a.date.startsWith(month));
+  const done = monthRows.filter(a => a.status === "completed");
+  const received = soma(monthRows, "paid_amount");
+  const byService = Object.entries(done.reduce<Record<string, number>>((t, a) => {
+    t[a.service] = (t[a.service] || 0) + Number(a.paid_amount); return t;
+  }, {})).sort((a, b) => b[1] - a[1]);
+  const byDay = Object.entries(done.reduce<Record<string, number>>((t, a) => {
+    t[a.date] = (t[a.date] || 0) + Number(a.paid_amount); return t;
+  }, {})).sort().reverse();
+
+  const stats = (items: [string, string][]) => <div className="admin-stats">
+    {items.map(([label, value]) => <div key={label}><small>{label}</small><strong>{value}</strong></div>)}
+  </div>;
 
   return <main className="admin-wrap">
-    <div className="admin-top"><div><p className="admin-kicker">CAMISA 10 · GESTÃO</p><h1>Agenda da barbearia</h1></div>
-      <div className="flex flex-wrap gap-2"><a href="/" className="btn vazado">Página do cliente</a>
-        {data && <button className="btn vazado" onClick={logout}>Sair</button>}</div></div>
+    <div className="admin-top"><h1>Camisa 10</h1>
+      {data && <button className="btn vazado" onClick={logout}>Sair</button>}</div>
     {data?.demo && <p className="aviso">Modo demonstração. Os dados exibidos são da base de testes.</p>}
     {error && <p role="alert" className="aviso">{error}</p>}
     {!data && !error && !locked && <p>Carregando agenda...</p>}
@@ -89,36 +101,60 @@ export default function Admin() {
       <button className="btn" disabled={busy}>{busy ? "Entrando..." : "Entrar"}</button>
     </form>}
     {data && <>
+      <nav className="admin-tabs">
+        <button aria-pressed={tab === "agenda"} onClick={() => setTab("agenda")}>Agenda</button>
+        <button aria-pressed={tab === "financeiro"} onClick={() => setTab("financeiro")}>Financeiro</button>
+      </nav>
       <div className="admin-controls">
-        <div className="flex gap-2">{([["day","Dia"],["week","Semana"],["month","Mês"]] as const).map(([v,l]) =>
-          <button key={v} className="opcao" aria-pressed={period === v} onClick={() => setPeriod(v)}>{l}</button>)}</div>
-        <input aria-label="Data da agenda" type="date" value={date} onChange={e => { if (e.target.value) setDate(e.target.value); }} />
+        {tab === "agenda" ? <div className="flex gap-2">{([["day", "Dia"], ["week", "Semana"], ["month", "Mês"]] as const).map(([v, l]) =>
+          <button key={v} className="opcao" aria-pressed={period === v} onClick={() => setPeriod(v)}>{l}</button>)}</div> : <b>Resumo do mês</b>}
+        {tab === "agenda"
+          ? <input aria-label="Data da agenda" type="date" value={date} onChange={e => { if (e.target.value) setDate(e.target.value); }} />
+          : <input aria-label="Mês" type="month" value={month} onChange={e => { if (e.target.value) setDate(e.target.value + "-01"); }} />}
       </div>
-      <div className="admin-stats">
-        {([["Agendamentos", String(rows.length)], ["Confirmados", String(confirmed.length)],
-          ["Cancelamentos", String(rows.filter(a => a.status === "cancelled").length)],
-          ["Previsto", reais(forecast)], ["Recebido", reais(received)]]).map(([label,value]) =>
-          <div className="admin-card" key={label}><small>{label}</small><strong>{value}</strong></div>)}
-      </div>
-      <div className="admin-card"><small>Próximo no período selecionado</small>
-        <p>{next ? next.name + " · " + next.service + " · " + next.date.split("-").reverse().join("/") + " " + next.time.slice(0,5) : "Nenhum atendimento futuro neste período."}</p></div>
-      <h2>Agendamentos</h2>
-      <div className="grid gap-3">{rows.map(a => <button key={a.id} className="admin-card admin-row text-left"
-        onClick={() => { setSelected(a); setPaid(a.paid_amount); }}>
-        <span><b>{a.time.slice(0,5)} · {a.name}</b><small>{a.service} · {a.date.split("-").reverse().join("/")}</small></span>
-        <span><b>{reais(Number(a.total_price))}</b><small>{labels[a.status] || a.status}</small></span>
-      </button>)}</div>
-      {!rows.length && <p>Nenhum agendamento neste período.</p>}
-      {selected && <div className="painel mt-5" role="region" aria-label="Detalhes do agendamento">
-        <h3>Detalhes · {selected.name}</h3><p>Telefone {selected.phone}</p><p className="break-all">ID {selected.id}</p>
-        <p>{selected.service} · {selected.time.slice(0,5)} às {selected.end_time.slice(0,5)}</p>
-        <label>Valor recebido (R$)<input type="number" min="0" step="0.01" value={paid} onChange={e => setPaid(e.target.value)} /></label>
-        <div className="flex flex-wrap gap-2">
-          <button className="btn" disabled={busy || Number(paid) < 0} onClick={() => update("completed")}>Concluir e registrar valor</button>
-          <button className="btn vazado" disabled={busy} onClick={() => update("cancelled")}>Cancelar</button>
-          <button className="btn vazado" onClick={() => setSelected(undefined)}>Fechar</button>
-        </div>
-      </div>}
+      {!loaded ? <p>Carregando...</p> : tab === "agenda" ? <>
+        {stats([["Previsto", reais(soma(rows.filter(a => a.status !== "cancelled"), "total_price"))],
+          ["Atendimentos", String(rows.filter(a => a.status !== "cancelled").length)],
+          ["A confirmar", String(rows.filter(a => situacao(a) === "A confirmar").length)]])}
+        {!rows.length && <p>Nenhum agendamento neste período.</p>}
+        {!!rows.length && <ul className="agenda">{rows.map(a => <li key={a.id}>
+          <div className="agenda-linha">
+            <button className="agenda-info" aria-expanded={open === a.id} onClick={() => { setOpen(open === a.id ? "" : a.id); setPaid(a.status === "completed" ? a.paid_amount : a.total_price); }}>
+              <time>{a.time.slice(0, 5)}</time>
+              <span><b>{a.name}</b><small>{a.service}{period !== "day" && ", " + br(a.date)}</small></span>
+              <span><b>{reais(Number(a.total_price))}</b><small>{situacao(a)}</small></span>
+            </button>
+            {a.phone && <a className="zap" href={whatsapp(a)} target="_blank" rel="noopener noreferrer" aria-label={"Chamar " + a.name + " no WhatsApp"}>
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M3.5 20.5l1.3-4.3a8.7 8.7 0 1 1 3.2 3.1z" />
+                <path d="M8.7 8.2c.3-.6 1-.6 1.3 0l.7 1.6-.8 1c.8 1.6 1.9 2.6 3.5 3.3l.9-1 1.7.8c.2 1.2-.9 2-2 1.9-3.2-.4-6.1-3.4-6.2-5.9 0-.7.4-1.3.9-1.7z" />
+              </svg>
+            </a>}
+          </div>
+          {open === a.id && <div className="detalhe">
+            <p>{br(a.date)}, das {a.time.slice(0, 5)} às {a.end_time.slice(0, 5)}. Telefone: {a.phone ?? "indisponível (confira a PHONE_KEY)"}</p>
+            {a.status !== "cancelled" && <label>Valor recebido (R$)<input type="number" min="0" step="0.01" value={paid} onChange={e => setPaid(e.target.value)} /></label>}
+            <div className="flex flex-wrap gap-2">
+              {a.status === "confirmed" && !a.confirmed_by_barber && <button className="btn" disabled={busy}
+                onClick={() => run(() => api("admin/appointments/" + a.id + "/confirm", {}))}>Marcar como confirmado</button>}
+              {a.status !== "cancelled" && <button className="btn vazado" disabled={busy || paid === "" || Number(paid) < 0} onClick={() => update(a, "completed")}>Concluir e registrar valor</button>}
+              {a.status === "confirmed" && <button className="btn vazado" disabled={busy} onClick={() => update(a, "cancelled")}>Cancelar horário</button>}
+            </div>
+          </div>}
+        </li>)}</ul>}
+      </> : <>
+        {stats([["Recebido", reais(received)],
+          ["A receber", reais(soma(monthRows.filter(a => a.status === "confirmed"), "total_price"))],
+          ["Ticket médio", reais(done.length ? soma(done, "paid_amount") / done.length : 0)],
+          ["Cancelado", reais(soma(monthRows.filter(a => a.status === "cancelled"), "total_price"))]])}
+        {!done.length && <p>O financeiro é preenchido quando você conclui um atendimento na agenda.</p>}
+        {!!byService.length && <section><h2>Por serviço</h2>{byService.map(([name, value]) => <div key={name} className="mb-3">
+          <div className="flex justify-between"><span>{name}</span><b>{reais(value)}</b></div>
+          <div className="barra" style={{ width: (byService[0][1] ? value / byService[0][1] * 100 : 0) + "%" }} />
+        </div>)}</section>}
+        {!!byDay.length && <section><h2>Por dia</h2><ul className="lista">{byDay.map(([day, value]) =>
+          <li key={day}><span>{br(day)}</span><b>{reais(value)}</b></li>)}</ul></section>}
+      </>}
     </>}
   </main>;
 }

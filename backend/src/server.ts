@@ -1,6 +1,6 @@
 import "dotenv/config";
 import express from "express";
-import { demoMode, pool } from "./database.js";
+import { demoMode, pool, phones } from "./database.js";
 import { checkPassword, configured, createToken, validToken } from "./auth.js";
 import { bookingInput, validDate, validId } from "./validation.js";
 
@@ -41,8 +41,8 @@ app.post("/appointments", async (req, res) => {
     return;
   }
   try {
-    const result = await pool.query("select id, service_name, appointment_date::text, start_time::text, total_price, (select duration_minutes from services where id=$1) as duration_minutes from book_appointment($1::uuid, $2::date, $3::time, $4, $5)",
-      [input.serviceId, input.date, input.time, input.name, input.phone]);
+    const result = await pool.query("select id, service_name, appointment_date::text, start_time::text, total_price, (select duration_minutes from services where id=$1) as duration_minutes from book_appointment($1::uuid, $2::date, $3::time, $4, $5, $6)",
+      [input.serviceId, input.date, input.time, input.name, phones.encrypt(input.phone), phones.hash(input.phone)]);
     res.status(201).json(result.rows[0]);
   } catch (error) {
     const code = (error as { code?: string }).code;
@@ -52,6 +52,17 @@ app.post("/appointments", async (req, res) => {
     }
     throw error;
   }
+});
+
+// "Meus agendamentos": quem tem o código vê o horário, sem dados pessoais.
+app.post("/appointments/lookup", async (req, res) => {
+  const ids = req.body?.ids;
+  if (!Array.isArray(ids) || ids.length > 20 || !ids.every(validId)) {
+    res.status(400).json({ error: "Código inválido." });
+    return;
+  }
+  const result = await pool.query("select a.id, s.name as service, a.appointment_date::text as date, a.start_time::text as time, a.status, a.total_price, a.whatsapp_confirmed_at is not null as confirmed_by_barber from appointments a join services s on s.id=a.service_id where a.id = any($1::uuid[]) order by a.appointment_date desc, a.start_time desc", [ids]);
+  res.json(result.rows);
 });
 
 app.post("/appointments/:id/cancel", async (req, res) => {
@@ -101,10 +112,22 @@ app.use("/admin", (req, res, next) => {
   next();
 });
 
-app.get("/admin/overview", async (_req, res) => {
-  const appointments = await pool.query("select a.id, c.name, c.phone, s.name as service, a.appointment_date::text as date, a.start_time::text as time, a.end_time::text as end_time, a.status, a.total_price, a.paid_amount from appointments a join clients c on c.id=a.client_id join services s on s.id=a.service_id order by a.appointment_date desc, a.start_time desc limit 200");
-  const today = await pool.query("select (now() at time zone 'America/Sao_Paulo')::date::text as date");
-  res.json({ demo: demoMode, today: today.rows[0].date, appointments: appointments.rows });
+app.get("/admin/overview", async (req, res) => {
+  const today = (await pool.query("select (now() at time zone 'America/Sao_Paulo')::date::text as date")).rows[0].date;
+  const month = typeof req.query.month === "string" && /^20\d\d-(0[1-9]|1[0-2])$/.test(req.query.month) ? req.query.month : today.slice(0, 7);
+  // Inclui 6 dias antes e depois para a visão semanal na virada do mês.
+  const result = await pool.query("select a.id, c.name, c.phone, s.name as service, a.appointment_date::text as date, a.start_time::text as time, a.end_time::text as end_time, a.status, a.total_price, a.paid_amount, a.whatsapp_confirmed_at is not null as confirmed_by_barber from appointments a join clients c on c.id=a.client_id join services s on s.id=a.service_id where a.appointment_date >= $1::date - 6 and a.appointment_date < $1::date + interval '1 month 6 days' order by a.appointment_date, a.start_time", [month + "-01"]);
+  const appointments = result.rows.map(row => {
+    try { return { ...row, phone: phones.decrypt(row.phone) }; }
+    catch { return { ...row, phone: null }; }
+  });
+  res.set("Cache-Control", "no-store").json({ demo: demoMode, today, month, appointments });
+});
+app.post("/admin/appointments/:id/confirm", async (req, res) => {
+  if (!validId(req.params.id)) { res.status(400).json({ error: "Código inválido." }); return; }
+  const result = await pool.query("update appointments set whatsapp_confirmed_at=now() where id=$1 and status='confirmed' returning id", [req.params.id]);
+  if (!result.rows.length) { res.status(409).json({ error: "Este agendamento não está mais aberto." }); return; }
+  res.json({ updated: true });
 });
 app.post("/admin/appointments/:id/status", async (req, res) => {
   const { status, paidAmount } = req.body ?? {};

@@ -2,9 +2,12 @@ import "dotenv/config";
 import pg from "pg";
 import { readFile, mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
+import { phoneCrypto, encryptOldPhones } from "./phone.js";
 
 export const demoMode = !process.env.DATABASE_URL;
 if (demoMode && process.env.NODE_ENV === "production") throw new Error("DATABASE_URL necessária em produção.");
+// A chave fixa vale só para o banco de demonstração local.
+export const phones = phoneCrypto(process.env.PHONE_KEY || (demoMode ? "chave-somente-para-demonstracao-local" : undefined));
 type Row = Record<string, any>;
 type Database = { query: (sql: string, values?: any[]) => Promise<{ rows: Row[] }> };
 
@@ -28,6 +31,9 @@ async function connect(): Promise<Database> {
       insert into business_hours(weekday,opening_time,closing_time,is_open) values (6,'08:00','18:00',true);
       insert into business_hours(weekday,opening_time,closing_time,is_open) values (0,'09:00','19:00',false),(1,'09:00','19:00',false);`);
   }
+  const column = await db.query("select 1 from information_schema.columns where table_name='clients' and column_name='phone_hash'");
+  if (!column.rows.length) await db.exec(await readFile(resolve("railway/migrations/003_telefone_criptografado.sql"), "utf8"));
+  await encryptOldPhones((sql, values) => db.query(sql, values), phones);
   return { query: (sql, values) => db.query(sql, values) };
 }
 

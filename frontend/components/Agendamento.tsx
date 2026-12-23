@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import Calendario from "./Calendario";
+import { salvarCodigo } from "./MeusAgendamentos";
 import { loja } from "@/lib/config";
 import { chave, reais } from "@/lib/agenda";
 import { api, type Service, type Hours, type Booking } from "@/lib/api";
@@ -41,6 +42,7 @@ export default function Agendamento({ services, hours }: { services: Service[]; 
     try {
       const result = await api<Booking>("appointments", { serviceId: servico.id, date: chave(dia), time: inicio, name: nome, phone: fone });
       setBooking(result);
+      salvarCodigo(result.id);
     } catch (e) {
       setErro(e instanceof Error ? e.message : "Falha ao agendar.");
       setRevisar(false); setInicio("");
