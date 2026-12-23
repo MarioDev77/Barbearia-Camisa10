@@ -5,7 +5,7 @@ export const dynamic = "force-dynamic";
 async function forward(request: NextRequest, context: { params: Promise<{ path: string[] }> }) {
   const { path } = await context.params;
   const route = path.join("/");
-  const allowed = /^(meta|services|business-hours|availability|appointments|appointments\/lookup|appointments\/[0-9a-f-]+\/cancel|admin\/login|admin\/logout|admin\/overview|admin\/appointments\/[0-9a-f-]+\/(status|confirm))$/i;
+  const allowed = /^(meta|services|business-hours|availability|appointments|appointments\/lookup|appointments\/[0-9a-f-]+\/cancel|admin\/login|admin\/logout|admin\/overview|admin\/export\.json|admin\/appointments\/[0-9a-f-]+\/(status|confirm))$/i;
   if (!allowed.test(route)) return NextResponse.json({ error: "Rota não encontrada." }, { status: 404 });
   const secure = process.env.NODE_ENV === "production";
   const options = { httpOnly: true, secure, sameSite: "strict" as const, path: "/api/admin" };
