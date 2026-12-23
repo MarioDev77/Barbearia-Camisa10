@@ -84,7 +84,7 @@ app.post("/appointments/by-phone", async (req, res) => {
   }
   searches.set(hash, count);
   searchTotal++;
-  const result = await pool.query("select a.id, s.name as service, a.appointment_date::text as date, a.start_time::text as time, a.status, a.total_price, a.whatsapp_confirmed_at is not null as confirmed_by_barber from appointments a join services s on s.id=a.service_id join clients c on c.id=a.client_id where c.phone_hash=$1 and a.appointment_date >= (now() at time zone 'America/Sao_Paulo')::date - 30 order by a.appointment_date desc, a.start_time desc limit 20", [hash]);
+  const result = await pool.query("select s.name as service, a.appointment_date::text as date, a.start_time::text as time, a.total_price, a.whatsapp_confirmed_at is not null as confirmed_by_barber from appointments a join services s on s.id=a.service_id join clients c on c.id=a.client_id where c.phone_hash=$1 and a.status='confirmed' and a.appointment_date >= (now() at time zone 'America/Sao_Paulo')::date order by a.appointment_date, a.start_time limit 20", [hash]);
   res.set("Cache-Control", "no-store").json(result.rows);
 });
 
