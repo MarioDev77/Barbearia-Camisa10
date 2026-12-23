@@ -4,6 +4,7 @@ import { readFile, mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
 
 export const demoMode = !process.env.DATABASE_URL;
+if (demoMode && process.env.NODE_ENV === "production") throw new Error("DATABASE_URL necessária em produção.");
 type Row = Record<string, any>;
 type Database = { query: (sql: string, values?: any[]) => Promise<{ rows: Row[] }> };
 
