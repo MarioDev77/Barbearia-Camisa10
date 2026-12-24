@@ -3,10 +3,21 @@ import { pool } from "./database.js";
 
 const publicKey = process.env.VAPID_PUBLIC_KEY ?? "";
 const privateKey = process.env.VAPID_PRIVATE_KEY ?? "";
-const enabled = !!(publicKey && privateKey);
-if (enabled) webpush.setVapidDetails(process.env.VAPID_SUBJECT || "mailto:contato@example.com", publicKey, privateKey);
+// uma chave ou e-mail errado desliga só os avisos, sem derrubar o servidor
+function configure() {
+  if (!publicKey || !privateKey) return false;
+  const subject = (process.env.VAPID_SUBJECT || "contato@example.com").trim();
+  try {
+    webpush.setVapidDetails(/^(mailto:|https:)/.test(subject) ? subject : "mailto:" + subject, publicKey.trim(), privateKey.trim());
+    return true;
+  } catch (error) {
+    console.error("[push] notificações desligadas, confira as variáveis VAPID:", (error as Error).message);
+    return false;
+  }
+}
+const enabled = configure();
 
-export const pushKey = () => (enabled ? publicKey : null);
+export const pushKey = () => (enabled ? publicKey.trim() : null);
 
 export async function saveSubscription(body: any) {
   const { endpoint, keys } = body ?? {};
