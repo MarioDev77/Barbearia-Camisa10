@@ -17,7 +17,7 @@ Configure DATABASE_URL e ADMIN_PASSWORD (mínimo de 12 caracteres) nas variávei
 
 ## Painel administrativo
 
-Acesse /admin no site e entre com ADMIN_PASSWORD. A sessão dura 8 horas. Trocar a senha encerra as sessões abertas. Localmente, defina ADMIN_PASSWORD em .env.
+Acesse /admin no site e entre com ADMIN_PASSWORD. A sessão dura 90 dias no aparelho. Trocar a senha encerra as sessões abertas. Localmente, defina ADMIN_PASSWORD em .env.
 
 ## API
 

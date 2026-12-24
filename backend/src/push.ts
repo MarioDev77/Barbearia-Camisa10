@@ -17,20 +17,34 @@ export async function saveSubscription(body: any) {
 }
 
 // Nunca lança erro: uma falha no aviso não pode atrapalhar o agendamento.
-export async function notifyBarber(title: string, body: string) {
+export async function notifyBarber(title: string, body: string, extra: object = {}) {
   if (!enabled) return;
   try {
     const { rows } = await pool.query("select endpoint, p256dh, auth from push_subscriptions");
     await Promise.all(rows.map(async row => {
       try {
         await webpush.sendNotification({ endpoint: row.endpoint, keys: { p256dh: row.p256dh, auth: row.auth } },
-          JSON.stringify({ title, body }), { TTL: 86400, urgency: "high", timeout: 10000 });
+          JSON.stringify({ title, body, ...extra }), { TTL: 86400, urgency: "high", timeout: 10000 });
       } catch (error) {
         const status = (error as { statusCode?: number }).statusCode;
         if (status === 404 || status === 410) await pool.query("delete from push_subscriptions where endpoint=$1", [row.endpoint]);
         else console.error("[push] falha no envio:", status ?? error);
       }
     }));
+  } catch (error) {
+    console.error("[push]", error);
+  }
+}
+
+export async function notifyAppointment(kind: "novo" | "cancelado", id: string) {
+  if (!enabled) return;
+  try {
+    const { rows } = await pool.query("select coalesce(a.client_name, c.name) as name, s.name as service, a.appointment_date::text as date, a.start_time::text as time from appointments a join clients c on c.id=a.client_id join services s on s.id=a.service_id where a.id=$1", [id]);
+    const a = rows[0];
+    if (!a) return;
+    const [, month, day] = a.date.split("-");
+    await notifyBarber(kind === "novo" ? "Novo agendamento" : "Corte cancelado",
+      `${a.name}, ${a.service} dia ${day}/${month} às ${a.time.slice(0, 5)}`, { kind, id, date: a.date });
   } catch (error) {
     console.error("[push]", error);
   }

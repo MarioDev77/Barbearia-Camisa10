@@ -38,6 +38,14 @@ export default function Admin() {
   const [reload, setReload] = useState(0);
   const month = date.slice(0, 7);
 
+  // abre direto no agendamento tocado na notificação
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const day = params.get("data"), id = params.get("ag");
+    if (day && /^\d{4}-\d\d-\d\d$/.test(day)) setDate(day);
+    if (id) setOpen(id);
+  }, []);
+
   function fail(e: unknown) {
     const message = e instanceof Error ? e.message : "Falha ao acessar o painel.";
     if (message === "Entre com a senha para continuar.") {

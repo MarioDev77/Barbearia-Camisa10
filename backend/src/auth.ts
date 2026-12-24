@@ -1,6 +1,6 @@
 import { createHmac, createHash, timingSafeEqual } from "node:crypto";
 
-const SESSION_MS = 8 * 60 * 60 * 1000;
+const SESSION_MS = 90 * 24 * 60 * 60 * 1000;
 const digest = (value: string) => createHash("sha256").update(value).digest();
 const same = (a: string, b: string) => timingSafeEqual(digest(a), digest(b));
 const sign = (expires: string, password: string) => createHmac("sha256", password).update("admin:" + expires).digest("hex");

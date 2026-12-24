@@ -77,7 +77,7 @@ export async function proxyToBackend(
       const response = NextResponse.json({ ok: true });
       response.cookies.set("admin_session", tokenValue, {
         ...cookieOptions,
-        maxAge: 8 * 60 * 60,
+        maxAge: 90 * 24 * 60 * 60,
       });
       return response;
     }
