@@ -15,7 +15,7 @@ export default function Notificacoes() {
       return;
     }
     (async () => {
-      await navigator.serviceWorker.register("/sw.js");
+      await navigator.serviceWorker.register("/sw.js?painel=" + encodeURIComponent(location.pathname));
       const { key } = await api<{ key: string | null }>("admin/push");
       setKey(key);
       const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription();

@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { reais } from "@/lib/agenda";
 import Notificacoes from "@/components/Notificacoes";
+import InstalarApp from "@/components/InstalarApp";
 import Ajustes from "@/components/Ajustes";
 
 type Appointment = { id: string; name: string; phone: string | null; service: string; barber_name: string; date: string; time: string;
@@ -102,6 +103,7 @@ export default function Admin() {
       <label>Senha do painel<input type="password" autoComplete="current-password" required value={password} onChange={e => setPassword(e.target.value)} /></label>
       <button className="btn" disabled={busy}>{busy ? "Entrando..." : "Entrar"}</button>
     </form>}
+    <InstalarApp visivel={!!data} />
     {data && <>
       <Notificacoes />
       <nav className="admin-tabs">
