@@ -4,6 +4,8 @@ import { dirname } from "node:path";
 export default {
   outputFileTracingRoot: dirname(fileURLToPath(import.meta.url)),
   poweredByHeader: false,
+  // mantém o manifest no <head>; no <body> o navegador não oferece instalar o app
+  htmlLimitedBots: /.*/,
   async headers() {
     return [{ source: "/:path*", headers: [
       { key: "X-Frame-Options", value: "DENY" },
