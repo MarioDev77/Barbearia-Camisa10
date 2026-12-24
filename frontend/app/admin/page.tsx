@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { reais } from "@/lib/agenda";
+import Notificacoes from "@/components/Notificacoes";
 import Ajustes from "@/components/Ajustes";
 
 type Appointment = { id: string; name: string; phone: string | null; service: string; barber_name: string; date: string; time: string;
@@ -102,6 +103,7 @@ export default function Admin() {
       <button className="btn" disabled={busy}>{busy ? "Entrando..." : "Entrar"}</button>
     </form>}
     {data && <>
+      <Notificacoes />
       <nav className="admin-tabs">
         <button aria-pressed={tab === "agenda"} onClick={() => setTab("agenda")}>Agenda</button>
         <button aria-pressed={tab === "financeiro"} onClick={() => setTab("financeiro")}>Financeiro</button>

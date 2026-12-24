@@ -3,6 +3,7 @@ import express from "express";
 import { demoMode, pool, phones } from "./database.js";
 import { checkPassword, configured, createToken, validToken } from "./auth.js";
 import { admin, listBarbers, listProducts, getShop } from "./admin.js";
+import { notifyBarber, pushKey, saveSubscription } from "./push.js";
 import { clientIp, limiter } from "./limit.js";
 import { bookingInput, withinHorizon, validDate, validId } from "./validation.js";
 
@@ -69,6 +70,8 @@ app.post("/appointments", async (req, res) => {
     const result = await pool.query("select id, service_name, appointment_date::text, start_time::text, total_price, (select duration_minutes from services where id=$1) as duration_minutes from book_appointment($1::uuid, $2::date, $3::time, $4, $5, $6, $7::uuid)",
       [input.serviceId, input.date, input.time, input.name, phones.encrypt(input.phone), phones.hash(input.phone), await barberOrDefault(req.body.barberId)]);
     res.status(201).json(result.rows[0]);
+    const booked = result.rows[0];
+    void notifyBarber("Novo agendamento", `${input.name}: ${booked.service_name}, ${booked.appointment_date.split("-").reverse().join("/")} às ${booked.start_time.slice(0, 5)}`);
   } catch (error) {
     const code = (error as { code?: string }).code;
     if (code === "P0002") {
@@ -146,6 +149,13 @@ app.use("/admin", (req, res, next) => {
 
 app.use(withPhoto, express.json({ limit: "300kb" }));
 app.use("/admin", admin);
+
+app.get("/admin/push", (_req, res) => res.json({ key: pushKey() }));
+app.post("/admin/push", async (req, res) => {
+  if (!(await saveSubscription(req.body))) { res.status(400).json({ error: "Inscrição inválida." }); return; }
+  void notifyBarber("Notificações ativadas", "Você será avisado a cada novo agendamento.");
+  res.json({ saved: true });
+});
 
 app.get("/admin/overview", async (req, res) => {
   const today = (await pool.query("select (now() at time zone 'America/Sao_Paulo')::date::text as date")).rows[0].date;
