@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
+import Script from "next/script";
 
 export async function generateMetadata(): Promise<Metadata> {
   const painel = (await headers()).get("x-painel");
@@ -11,5 +12,8 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
-  return children;
+  return <>
+    <Script id="guardar-convite" strategy="beforeInteractive">{`addEventListener("beforeinstallprompt",function(e){e.preventDefault();window.__convite=e})`}</Script>
+    {children}
+  </>;
 }
