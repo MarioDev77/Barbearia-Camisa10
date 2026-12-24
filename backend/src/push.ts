@@ -59,8 +59,9 @@ export async function notifyAppointment(kind: "novo" | "cancelado", id: string) 
     const a = rows[0];
     if (!a) return;
     const [, month, day] = a.date.split("-");
+    const semana = new Date(a.date + "T12:00:00Z").toLocaleDateString("pt-BR", { weekday: "long", timeZone: "UTC" });
     await notifyBarber(kind === "novo" ? "Novo agendamento" : "Corte cancelado",
-      `${a.name}, ${a.service} dia ${day}/${month} às ${a.time.slice(0, 5)}`, { kind, id, date: a.date });
+      `${a.name}, ${a.service} ${semana}, dia ${day}/${month} às ${a.time.slice(0, 5)}`, { kind, id, date: a.date });
   } catch (error) {
     console.error("[push]", error);
   }

@@ -1,10 +1,10 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Calendario from "./Calendario";
 import FotoBarbeiro from "./FotoBarbeiro";
 import { salvarCodigo } from "./MeusAgendamentos";
 import { loja } from "@/lib/config";
-import { chave, reais } from "@/lib/agenda";
+import { chave, reais, diaDaSemana } from "@/lib/agenda";
 import { api, type Service, type Hours, type Booking, type Barber } from "@/lib/api";
 
 export default function Agendamento({ services, hours, barbers }: { services: Service[]; hours: Hours[]; barbers: Barber[] }) {
@@ -20,6 +20,19 @@ export default function Agendamento({ services, hours, barbers }: { services: Se
   const [booking, setBooking] = useState<Booking>();
   const [erro, setErro] = useState("");
   const [busy, setBusy] = useState(false);
+  const [confirmado, setConfirmado] = useState(false);
+  const painel = useRef<HTMLDivElement>(null);
+
+  // mostra o resultado na tela e acompanha a confirmação do barbeiro
+  useEffect(() => {
+    if (!booking) return;
+    painel.current?.scrollIntoView({ block: "center" });
+    const timer = setInterval(() => {
+      api<{ confirmed_by_barber: boolean; status: string }[]>("appointments/lookup", { ids: [booking.id] })
+        .then(([a]) => setConfirmado(!!a?.confirmed_by_barber && a.status === "confirmed")).catch(() => {});
+    }, 10000);
+    return () => clearInterval(timer);
+  }, [booking]);
 
   useEffect(() => {
     const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date());
@@ -47,7 +60,6 @@ export default function Agendamento({ services, hours, barbers }: { services: Se
       salvarCodigo(result.id);
     } catch (e) {
       setErro(e instanceof Error ? e.message : "Falha ao agendar.");
-      setRevisar(false); setInicio("");
       api<{ times: string[] }>("availability?serviceId=" + servico.id + "&date=" + chave(dia) + "&barberId=" + barbeiro.id)
         .then(r => setLivres(r.times)).catch(() => setLivres([]));
     } finally { setBusy(false); }
@@ -55,14 +67,17 @@ export default function Agendamento({ services, hours, barbers }: { services: Se
 
   function reiniciar() {
     setServico(undefined); setBarbeiro(barbers.length === 1 ? barbers[0] : undefined); setDia(undefined); setInicio(""); setNome(""); setFone("");
-    setRevisar(false); setBooking(undefined); setErro("");
+    setRevisar(false); setBooking(undefined); setErro(""); setConfirmado(false);
   }
 
-  if (booking) return <div className="painel" role="status">
-    <h3>Horário confirmado</h3>
+  if (booking) return <div className="painel" role="status" ref={painel}>
+    <h3>{confirmado ? "Corte confirmado!" : "Corte agendado com sucesso!"}</h3>
+    <p className="aviso">{confirmado
+      ? `Corte confirmado para ${diaDaSemana(booking.appointment_date)}, às ${booking.start_time.slice(0, 5)}.`
+      : "Aguardando a confirmação do barbeiro."}</p>
     <p>{loja.nome} · {booking.service_name}</p>
     <p>Barbeiro: <strong>{barbeiro?.name}</strong></p>
-    <p>{booking.appointment_date.split("-").reverse().join("/")} às {booking.start_time.slice(0,5)}</p>
+    <p>{diaDaSemana(booking.appointment_date)} às {booking.start_time.slice(0,5)}</p>
     <p>{booking.duration_minutes} min · {reais(Number(booking.total_price))}</p>
     <p>Código do agendamento <strong className="break-all">{booking.id}</strong></p>
     <button className="btn" onClick={reiniciar}>Fazer outro agendamento</button>
@@ -70,13 +85,14 @@ export default function Agendamento({ services, hours, barbers }: { services: Se
 
   if (revisar) return <div className="painel">
     <h3>Confira seus dados</h3>
+    {erro && <p role="alert" className="aviso">{erro}</p>}
     <dl className="resumo">
       {([["Serviço", servico?.name], ["Barbeiro", barbeiro?.name], ["Data", dia?.toLocaleDateString("pt-BR")], ["Horário", inicio],
         ["Cliente", nome], ["Telefone", fone], ["Duração", servico?.duration_minutes + " min"],
         ["Valor", reais(servico?.price ?? 0)]]).map(([k,v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
     </dl>
     <div className="flex gap-3">
-      <button className="btn vazado" disabled={busy} onClick={() => setRevisar(false)}>Voltar</button>
+      <button className="btn vazado" disabled={busy} onClick={() => { setRevisar(false); if (erro) setInicio(""); }}>Voltar</button>
       <button className="btn" disabled={busy} onClick={confirmar}>{busy ? "Confirmando..." : "Confirmar agendamento"}</button>
     </div>
   </div>;

@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
-import { reais } from "@/lib/agenda";
+import { reais, diaDaSemana } from "@/lib/agenda";
 
 type Item = { id: string; service: string; date: string; time: string; status: string; total_price: string; confirmed_by_barber: boolean };
 const CHAVE = "camisa10:agendamentos";
@@ -37,7 +37,7 @@ export default function MeusAgendamentos() {
     : i.confirmed_by_barber ? "Confirmado pelo barbeiro" : "Agendado";
 
   const quando = (i: { date: string; time: string; service: string; total_price: string }) =>
-    <span>{i.date.split("-").reverse().join("/")} às {i.time.slice(0,5)}<small className="block">{i.service}, {reais(Number(i.total_price))}</small></span>;
+    <span>{diaDaSemana(i.date)} às {i.time.slice(0,5)}<small className="block">{i.service}, {reais(Number(i.total_price))}</small></span>;
 
   return <div className="space-y-5">
     {erro && <p role="alert" className="aviso">{erro}</p>}

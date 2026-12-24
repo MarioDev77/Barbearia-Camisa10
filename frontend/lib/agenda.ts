@@ -23,3 +23,10 @@ export function horariosLivres(dia: Date, duracao: number, reservas: Reserva[], 
   }
   return livres;
 }
+
+// "2026-12-25" -> "sexta-feira, 25/12"
+export function diaDaSemana(date: string) {
+  const [y, m, d] = date.split("-").map(Number);
+  const nome = new Date(y, m - 1, d, 12).toLocaleDateString("pt-BR", { weekday: "long" });
+  return `${nome}, ${String(d).padStart(2, "0")}/${String(m).padStart(2, "0")}`;
+}
