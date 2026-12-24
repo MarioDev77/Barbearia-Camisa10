@@ -25,7 +25,7 @@ function whatsapp(a: Appointment) {
 export default function Admin() {
   const [data, setData] = useState<Overview>();
   const [date, setDate] = useState("");
-  const [tab, setTab] = useState<"agenda" | "financeiro" | "barbeiros" | "servicos" | "funcionamento">("agenda");
+  const [tab, setTab] = useState<"agenda" | "financeiro" | "barbeiros" | "servicos" | "produtos" | "funcionamento">("agenda");
   const [period, setPeriod] = useState<"day" | "week" | "month">("day");
   const [error, setError] = useState("");
   const [open, setOpen] = useState("");
@@ -107,6 +107,7 @@ export default function Admin() {
         <button aria-pressed={tab === "financeiro"} onClick={() => setTab("financeiro")}>Financeiro</button>
         <button aria-pressed={tab === "barbeiros"} onClick={() => setTab("barbeiros")}>Barbeiros</button>
         <button aria-pressed={tab === "servicos"} onClick={() => setTab("servicos")}>Serviços e preços</button>
+        <button aria-pressed={tab === "produtos"} onClick={() => setTab("produtos")}>Produtos</button>
         <button aria-pressed={tab === "funcionamento"} onClick={() => setTab("funcionamento")}>Funcionamento</button>
       </nav>
       {tab !== "agenda" && tab !== "financeiro" ? <Ajustes key={tab} aba={tab} falhar={fail} /> : <>

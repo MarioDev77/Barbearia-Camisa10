@@ -7,6 +7,9 @@ export const admin = Router();
 const time = (v: unknown): v is string => typeof v === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
 const text = (v: unknown, min: number, max: number) => typeof v === "string" && v.trim().length >= min && v.trim().length <= max;
 
+// foto opcional: imagem pequena em data URI
+const validPhoto = (p: unknown) => p === null || (typeof p === "string" && p.length <= 250_000 && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(p));
+
 export function barberInput(body: any) {
   const days = body?.work_days;
   const start = body?.work_start || null, end = body?.work_end || null;
@@ -14,16 +17,17 @@ export function barberInput(body: any) {
   if (!text(body?.name, 2, 80) || typeof body.active !== "boolean" ||
       !Array.isArray(days) || !days.every(d => Number.isInteger(d) && d >= 0 && d <= 6) ||
       !((start === null && end === null) || (time(start) && time(end) && start < end)) ||
-      !(photo === null || (typeof photo === "string" && photo.length <= 250_000 && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(photo)))) return null;
+      !validPhoto(photo)) return null;
   return [body.name.trim(), photo, body.active, days, start, end];
 }
 
 export function serviceInput(body: any) {
   const { price, duration_minutes: minutes } = body ?? {};
+  const photo = body?.photo || null;
   if (!text(body?.name, 2, 120) || typeof (body.description ?? "") !== "string" || typeof body.active !== "boolean" ||
       typeof price !== "number" || !Number.isFinite(price) || price < 0 || price > 100000 ||
-      !Number.isInteger(minutes) || minutes < 5 || minutes > 720) return null;
-  return [body.name.trim(), (body.description ?? "").trim().slice(0, 300), price, minutes, body.active];
+      !Number.isInteger(minutes) || minutes < 5 || minutes > 720 || !validPhoto(photo)) return null;
+  return [body.name.trim(), (body.description ?? "").trim().slice(0, 300), price, minutes, body.active, photo];
 }
 
 const barberColumns = "id, name, photo, active, work_days, to_char(work_start,'HH24:MI') as work_start, to_char(work_end,'HH24:MI') as work_end";
@@ -63,17 +67,41 @@ admin.post("/barbers/:id", async (req, res) => {
 });
 
 admin.get("/services", async (_req, res) => res.json((await pool.query(
-  "select id, name, description, price::float8 as price, duration_minutes, active from services order by name")).rows));
+  "select id, name, description, price::float8 as price, duration_minutes, active, photo from services order by name")).rows));
 admin.post("/services", async (req, res) => {
   const values = serviceInput(req.body);
   if (!values) return void res.status(400).json(invalid);
-  await pool.query("insert into services(name,description,price,duration_minutes,active) values ($1,$2,$3,$4,$5)", values);
+  await pool.query("insert into services(name,description,price,duration_minutes,active,photo) values ($1,$2,$3,$4,$5,$6)", values);
   res.status(201).json({ saved: true });
 });
 admin.post("/services/:id", async (req, res) => {
   const values = serviceInput(req.body);
   if (!values || !validId(req.params.id)) return void res.status(400).json(invalid);
-  await pool.query("update services set name=$1,description=$2,price=$3,duration_minutes=$4,active=$5 where id=$6", [...values, req.params.id]);
+  await pool.query("update services set name=$1,description=$2,price=$3,duration_minutes=$4,active=$5,photo=$6 where id=$7", [...values, req.params.id]);
+  res.json({ saved: true });
+});
+
+export function productInput(body: any) {
+  const price = body?.price, photo = body?.photo || null;
+  if (!text(body?.name, 2, 120) || !text(body?.type, 2, 40) || typeof body.active !== "boolean" ||
+      typeof price !== "number" || !Number.isFinite(price) || price < 0 || price > 100000 || !validPhoto(photo)) return null;
+  return [body.name.trim(), body.type.trim(), price, photo, body.active];
+}
+export const listProducts = async (onlyActive: boolean) => (await pool.query(
+  `select id, name, type, price::float8 as price, photo, active from products ${onlyActive ? "where active" : ""} order by type, name`)).rows;
+
+admin.get("/products", async (_req, res) => res.json(await listProducts(false)));
+admin.post("/products", async (req, res) => {
+  const values = productInput(req.body);
+  if (!values) return void res.status(400).json(invalid);
+  await pool.query("insert into products(name,type,price,photo,active) values ($1,$2,$3,$4,$5)", values);
+  res.status(201).json({ saved: true });
+});
+admin.post("/products/:id", async (req, res) => {
+  const values = productInput(req.body);
+  if (!values || !validId(req.params.id)) return void res.status(400).json(invalid);
+  const result = await pool.query("update products set name=$1,type=$2,price=$3,photo=$4,active=$5 where id=$6 returning id", [...values, req.params.id]);
+  if (!result.rows.length) return void res.status(404).json({ error: "Produto não encontrado." });
   res.json({ saved: true });
 });
 

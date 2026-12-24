@@ -1,20 +1,26 @@
 "use client";
 import { useEffect, useState } from "react";
 import FotoBarbeiro from "./FotoBarbeiro";
-import { api, type Barber, type Service, type Hours } from "@/lib/api";
+import { api, type Barber, type Service, type Hours, type Product } from "@/lib/api";
 import { diasSemana } from "@/lib/config";
 
-type Props = { aba: "barbeiros" | "servicos" | "funcionamento"; falhar: (e: unknown) => void };
+type Props = { aba: "barbeiros" | "servicos" | "produtos" | "funcionamento"; falhar: (e: unknown) => void };
 type Servico = Service & { active: boolean };
 const ordem = [1, 2, 3, 4, 5, 6, 0]; // segunda a domingo
 
 // recorta no centro e reduz a foto antes de enviar
-async function reduzir(arquivo: File) {
+async function reduzir(arquivo: File, inteira = false) {
   const imagem = await createImageBitmap(arquivo);
   const lado = Math.min(imagem.width, imagem.height);
   const tela = document.createElement("canvas");
   tela.width = tela.height = 400;
-  tela.getContext("2d")!.drawImage(imagem, (imagem.width - lado) / 2, (imagem.height - lado) / 2, lado, lado, 0, 0, 400, 400);
+  const desenho = tela.getContext("2d")!;
+  if (inteira) { // produto: aparece inteiro, com fundo branco nas sobras
+    const escala = 400 / Math.max(imagem.width, imagem.height), l = imagem.width * escala, a = imagem.height * escala;
+    desenho.fillStyle = "#fff";
+    desenho.fillRect(0, 0, 400, 400);
+    desenho.drawImage(imagem, (400 - l) / 2, (400 - a) / 2, l, a);
+  } else desenho.drawImage(imagem, (imagem.width - lado) / 2, (imagem.height - lado) / 2, lado, lado, 0, 0, 400, 400);
   return tela.toDataURL("image/jpeg", 0.82);
 }
 
@@ -56,12 +62,42 @@ function CartaoBarbeiro({ inicial, falhar, depois }: { inicial: Barber; falhar: 
   </form>;
 }
 
+function CampoFoto({ foto, inteira, mudar, falhar }: { foto?: string | null; inteira?: boolean; mudar: (f: string | null) => void; falhar: Props["falhar"] }) {
+  return <div className="flex items-center gap-4">
+    {foto ? <img className="foto-item" src={foto} alt="" /> : <span className="foto-item vazia">Sem foto</span>}
+    <label className="flex-1">Foto<input type="file" accept="image/jpeg,image/png,image/webp" onChange={async e => {
+      const arquivo = e.target.files?.[0];
+      if (arquivo) try { mudar(await reduzir(arquivo, inteira)); } catch { falhar(new Error("Não foi possível ler essa imagem.")); }
+    }} /></label>
+    {foto && <button type="button" className="underline" onClick={() => mudar(null)}>Remover foto</button>}
+  </div>;
+}
+
+function CartaoProduto({ inicial, falhar, depois }: { inicial: Product; falhar: Props["falhar"]; depois: () => unknown }) {
+  const [p, setP] = useState({ ...inicial, price: inicial.id ? String(inicial.price) : "" });
+  const [estado, salvar] = useSalvar(falhar);
+  return <form className="cartao" onSubmit={e => { e.preventDefault(); salvar(async () => {
+    await api("admin/products" + (p.id ? "/" + p.id : ""), { ...p, price: Number(p.price) }); await depois();
+  }); }}>
+    <CampoFoto foto={p.photo} inteira falhar={falhar} mudar={photo => setP(v => ({ ...v, photo }))} />
+    <label>Nome<input required minLength={2} maxLength={120} value={p.name} onChange={e => setP({ ...p, name: e.target.value })} /></label>
+    <div className="campos">
+      <label>Tipo<input required minLength={2} maxLength={40} list="tipos-produto" placeholder="Ex.: Pomada, Bebida" value={p.type} onChange={e => setP({ ...p, type: e.target.value })} /></label>
+      <label>Valor (R$)<input required type="number" min="0" step="0.01" value={p.price} onChange={e => setP({ ...p, price: e.target.value })} /></label>
+    </div>
+    <label className="marcar"><input type="checkbox" checked={p.active} onChange={e => setP({ ...p, active: e.target.checked })} />Aparece no site</label>
+    <button className="btn">{p.id ? "Salvar produto" : "Cadastrar produto"}</button>
+    {estado && <p role="status">{estado}</p>}
+  </form>;
+}
+
 function CartaoServico({ inicial, falhar, depois }: { inicial: Servico; falhar: Props["falhar"]; depois: () => unknown }) {
   const [s, setS] = useState({ ...inicial, price: inicial.id ? String(inicial.price) : "", duration_minutes: String(inicial.duration_minutes) });
   const [estado, salvar] = useSalvar(falhar);
   return <form className="cartao" onSubmit={e => { e.preventDefault(); salvar(async () => {
     await api("admin/services" + (s.id ? "/" + s.id : ""), { ...s, price: Number(s.price), duration_minutes: Number(s.duration_minutes) }); await depois();
   }); }}>
+    <CampoFoto foto={s.photo} falhar={falhar} mudar={photo => setS(v => ({ ...v, photo }))} />
     <label>Nome<input required minLength={2} maxLength={120} value={s.name} onChange={e => setS({ ...s, name: e.target.value })} /></label>
     <label>Descrição<input maxLength={300} value={s.description} onChange={e => setS({ ...s, description: e.target.value })} /></label>
     <div className="campos">
@@ -105,7 +141,7 @@ function Funcionamento({ falhar }: { falhar: Props["falhar"] }) {
 export default function Ajustes({ aba, falhar }: Props) {
   const [lista, setLista] = useState<any[]>();
   const [versao, setVersao] = useState(0);
-  const rota = aba === "barbeiros" ? "admin/barbers" : "admin/services";
+  const rota = aba === "barbeiros" ? "admin/barbers" : aba === "produtos" ? "admin/products" : "admin/services";
   const carregar = async () => { setLista(await api<any[]>(rota)); };
   useEffect(() => { if (aba !== "funcionamento") carregar().catch(falhar); }, []);
 
@@ -119,6 +155,12 @@ export default function Ajustes({ aba, falhar }: Props) {
       <h2>Novo barbeiro</h2>
       <CartaoBarbeiro key={"novo" + versao} falhar={falhar} depois={depoisDeCriar}
         inicial={{ id: "", name: "", photo: null, active: true, work_days: [0, 1, 2, 3, 4, 5, 6], work_start: null, work_end: null }} />
+    </> : aba === "produtos" ? <>
+      <datalist id="tipos-produto">{Array.from(new Set(["Pomada", "Bebida", "Cabelo", "Barba", ...lista.map(p => p.type as string)])).map(t => <option key={t} value={t} />)}</datalist>
+      {lista.map(p => <CartaoProduto key={p.id} inicial={p} falhar={falhar} depois={carregar} />)}
+      <h2>Novo produto</h2>
+      <CartaoProduto key={"novo" + versao} falhar={falhar} depois={depoisDeCriar}
+        inicial={{ id: "", name: "", type: "", price: 0, photo: null, active: true }} />
     </> : <>
       {lista.map(s => <CartaoServico key={s.id} inicial={s} falhar={falhar} depois={carregar} />)}
       <h2>Novo serviço</h2>

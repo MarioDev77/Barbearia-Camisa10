@@ -3,16 +3,16 @@ import { useEffect, useState } from "react";
 import Agendamento from "./Agendamento";
 import MeusAgendamentos from "./MeusAgendamentos";
 import FotoBarbeiro from "./FotoBarbeiro";
-import { api, type Service, type Hours, type Barber } from "@/lib/api";
+import { api, type Service, type Hours, type Barber, type Product } from "@/lib/api";
 import { diasSemana, loja } from "@/lib/config";
 import { reais } from "@/lib/agenda";
 
-const abas = [["agendar", "Agendar"], ["servicos", "Serviços"], ["profissionais", "Profissionais"], ["meus", "Meus agendamentos"]] as const;
+const abas = [["agendar", "Agendar"], ["servicos", "Serviços"], ["produtos", "Produtos"], ["profissionais", "Profissionais"], ["meus", "Meus agendamentos"]] as const;
 type Aba = (typeof abas)[number][0];
 const curto = (h: string) => h.slice(0, 5);
 
 export default function Catalogo() {
-  const [data, setData] = useState<{ services: Service[]; hours: Hours[]; barbers: Barber[]; demo: boolean }>();
+  const [data, setData] = useState<{ services: Service[]; hours: Hours[]; barbers: Barber[]; products: Product[]; demo: boolean }>();
   const [error, setError] = useState("");
   const [aba, setAba] = useState<Aba>("agendar");
   const [hoje, setHoje] = useState<number>();
@@ -20,8 +20,8 @@ export default function Catalogo() {
   useEffect(() => {
     const dia = new Intl.DateTimeFormat("en-US", { timeZone: "America/Sao_Paulo", weekday: "short" }).format(new Date());
     setHoje(["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(dia));
-    Promise.all([api<Service[]>("services"), api<Hours[]>("business-hours"), api<{ demo: boolean }>("meta"), api<Barber[]>("barbers")])
-      .then(([services, hours, meta, barbers]) => setData({ services, hours, barbers, demo: meta.demo }))
+    Promise.all([api<Service[]>("services"), api<Hours[]>("business-hours"), api<{ demo: boolean }>("meta"), api<Barber[]>("barbers"), api<Product[]>("products").catch(() => [] as Product[])])
+      .then(([services, hours, meta, barbers, products]) => setData({ services, hours, barbers, products, demo: meta.demo }))
       .catch(e => setError(e.message));
   }, []);
 
@@ -35,6 +35,7 @@ export default function Catalogo() {
       <span className="marca">Camisa 10</span>
       <nav aria-label="Principal">
         <button onClick={() => abrir("servicos")}>Serviços</button>
+        <button onClick={() => abrir("produtos")}>Produtos</button>
         <button onClick={() => abrir("profissionais")}>Profissionais</button>
         <button onClick={() => abrir("meus")}>Meus agendamentos</button>
       </nav>
@@ -62,9 +63,17 @@ export default function Catalogo() {
           <div className="conteudo-aba" hidden={aba !== "agendar"}><Agendamento services={data.services} hours={data.hours} barbers={data.barbers} /></div>
           {aba === "servicos" && <div className="conteudo-aba">
             <ul className="lista">{data.services.map(s => <li key={s.id}>
-              <span>{s.name}<small className="block">{s.description} {s.duration_minutes} min</small></span><b>{reais(s.price)}</b>
+              <span className="flex items-center gap-4">{s.photo && <img className="foto-item" src={s.photo} alt="" />}
+                <span>{s.name}<small className="block">{s.description} {s.duration_minutes} min</small></span></span><b>{reais(s.price)}</b>
             </li>)}</ul>
             {!data.services.length && <p>Nenhum serviço cadastrado.</p>}
+          </div>}
+          {aba === "produtos" && <div className="conteudo-aba">
+            <ul className="lista">{data.products.map(p => <li key={p.id} className="items-center">
+              <span className="flex items-center gap-4">{p.photo && <img className="foto-item" src={p.photo} alt="" />}
+                <span>{p.name}<small className="block">{p.type}</small></span></span><b>{reais(p.price)}</b>
+            </li>)}</ul>
+            {!data.products.length && <p>Nenhum produto cadastrado.</p>}
           </div>}
           {aba === "profissionais" && <div className="conteudo-aba">
             <ul className="lista">{data.barbers.map(b => <li key={b.id} className="items-center">

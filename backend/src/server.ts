@@ -2,7 +2,7 @@ import "dotenv/config";
 import express from "express";
 import { demoMode, pool, phones } from "./database.js";
 import { checkPassword, configured, createToken, validToken } from "./auth.js";
-import { admin, listBarbers } from "./admin.js";
+import { admin, listBarbers, listProducts } from "./admin.js";
 import { clientIp, limiter } from "./limit.js";
 import { bookingInput, withinHorizon, validDate, validId } from "./validation.js";
 
@@ -11,7 +11,8 @@ app.disable("x-powered-by");
 app.set("trust proxy", 1); // um proxy na frente (Railway)
 const smallBody = express.json({ limit: "16kb" });
 // o corpo maior (foto do barbeiro) só é lido depois do login
-app.use((req, res, next) => req.path.toLowerCase().startsWith("/admin/barbers") ? next() : smallBody(req, res, next));
+const withPhoto = ["/admin/barbers", "/admin/services", "/admin/products"];
+app.use((req, res, next) => withPhoto.some(p => req.path.toLowerCase().startsWith(p)) ? next() : smallBody(req, res, next));
 
 app.get("/meta", (_req, res) => res.json({ demo: demoMode }));
 
@@ -21,7 +22,7 @@ app.get("/health", async (_req, res) => {
 });
 
 app.get("/services", async (_req, res) => {
-  const result = await pool.query("select id, name, description, price::float8 as price, duration_minutes from services where active order by name");
+  const result = await pool.query("select id, name, description, price::float8 as price, duration_minutes, photo from services where active order by name");
   res.json(result.rows);
 });
 
@@ -30,6 +31,7 @@ app.get("/business-hours", async (_req, res) => {
   res.json(result.rows);
 });
 
+app.get("/products", async (_req, res) => res.json(await listProducts(true)));
 app.get("/barbers", async (_req, res) => res.json(await listBarbers(true)));
 
 // sem barberId (site antigo em cache), usa o primeiro barbeiro ativo
@@ -141,7 +143,7 @@ app.use("/admin", (req, res, next) => {
   next();
 });
 
-app.use("/admin/barbers", express.json({ limit: "300kb" }));
+app.use(withPhoto, express.json({ limit: "300kb" }));
 app.use("/admin", admin);
 
 app.get("/admin/overview", async (req, res) => {
