@@ -2,7 +2,7 @@ import "dotenv/config";
 import express from "express";
 import { demoMode, pool, phones } from "./database.js";
 import { checkPassword, configured, createToken, validToken } from "./auth.js";
-import { admin, listBarbers, listProducts } from "./admin.js";
+import { admin, listBarbers, listProducts, getShop } from "./admin.js";
 import { clientIp, limiter } from "./limit.js";
 import { bookingInput, withinHorizon, validDate, validId } from "./validation.js";
 
@@ -11,7 +11,7 @@ app.disable("x-powered-by");
 app.set("trust proxy", 1); // um proxy na frente (Railway)
 const smallBody = express.json({ limit: "16kb" });
 // o corpo maior (foto do barbeiro) só é lido depois do login
-const withPhoto = ["/admin/barbers", "/admin/services", "/admin/products"];
+const withPhoto = ["/admin/barbers", "/admin/services", "/admin/products", "/admin/shop"];
 app.use((req, res, next) => withPhoto.some(p => req.path.toLowerCase().startsWith(p)) ? next() : smallBody(req, res, next));
 
 app.get("/meta", (_req, res) => res.json({ demo: demoMode }));
@@ -32,6 +32,7 @@ app.get("/business-hours", async (_req, res) => {
 });
 
 app.get("/products", async (_req, res) => res.json(await listProducts(true)));
+app.get("/shop", async (_req, res) => res.json(await getShop()));
 app.get("/barbers", async (_req, res) => res.json(await listBarbers(true)));
 
 // sem barberId (site antigo em cache), usa o primeiro barbeiro ativo

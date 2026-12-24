@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import Agendamento from "./Agendamento";
 import MeusAgendamentos from "./MeusAgendamentos";
 import FotoBarbeiro from "./FotoBarbeiro";
-import { api, type Service, type Hours, type Barber, type Product } from "@/lib/api";
+import { api, type Service, type Hours, type Barber, type Product, type Shop } from "@/lib/api";
 import { diasSemana, loja } from "@/lib/config";
 import { reais } from "@/lib/agenda";
 
@@ -12,7 +12,7 @@ type Aba = (typeof abas)[number][0];
 const curto = (h: string) => h.slice(0, 5);
 
 export default function Catalogo() {
-  const [data, setData] = useState<{ services: Service[]; hours: Hours[]; barbers: Barber[]; products: Product[]; demo: boolean }>();
+  const [data, setData] = useState<{ services: Service[]; hours: Hours[]; barbers: Barber[]; products: Product[]; shop: Shop | null; demo: boolean }>();
   const [error, setError] = useState("");
   const [aba, setAba] = useState<Aba>("agendar");
   const [hoje, setHoje] = useState<number>();
@@ -20,8 +20,8 @@ export default function Catalogo() {
   useEffect(() => {
     const dia = new Intl.DateTimeFormat("en-US", { timeZone: "America/Sao_Paulo", weekday: "short" }).format(new Date());
     setHoje(["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(dia));
-    Promise.all([api<Service[]>("services"), api<Hours[]>("business-hours"), api<{ demo: boolean }>("meta"), api<Barber[]>("barbers"), api<Product[]>("products").catch(() => [] as Product[])])
-      .then(([services, hours, meta, barbers, products]) => setData({ services, hours, barbers, products, demo: meta.demo }))
+    Promise.all([api<Service[]>("services"), api<Hours[]>("business-hours"), api<{ demo: boolean }>("meta"), api<Barber[]>("barbers"), api<Product[]>("products").catch(() => [] as Product[]), api<Shop>("shop").catch(() => null)])
+      .then(([services, hours, meta, barbers, products, shop]) => setData({ services, hours, barbers, products, shop, demo: meta.demo }))
       .catch(e => setError(e.message));
   }, []);
 
@@ -29,6 +29,12 @@ export default function Catalogo() {
     setAba(nova);
     document.getElementById("conteudo")?.scrollIntoView({ block: "start" });
   }
+
+  // enquanto carrega (ou se falhar), mostra o que está em lib/config
+  const shop = data?.shop;
+  const endereco = shop?.address ?? loja.endereco;
+  const mapa = shop ? shop.map_url : loja.mapa;
+  const telefone = shop?.phone.replace(/^(\d{2})(\d{4,5})(\d{4})$/, "($1) $2-$3");
 
   return <>
     <header className="topo"><div className="pagina topo-linha">
@@ -45,9 +51,9 @@ export default function Catalogo() {
     <main className="pagina grade">
       <div className="heroi">
         <span className="numero" aria-hidden="true">10</span>
-        <img src="/logo.png" alt="" />
+        <img src={shop?.logo ?? "/logo.png"} alt="" />
         <h1>Barbearia Camisa&nbsp;10</h1>
-        <p>{loja.endereco}</p>
+        <p>{endereco}</p>
         <button className="btn" onClick={() => abrir("agendar")}>Agendar horário</button>
       </div>
 
@@ -86,15 +92,15 @@ export default function Catalogo() {
       </div>
 
       <aside className="lateral">
-        <section>
+        {shop?.about && <section>
           <h2>Quem somos</h2>
-          <p>A Camisa 10 é a barbearia para quem gosta de entrar em campo bem arrumado. Cuidamos do corte e da barba com atenção aos detalhes, em um ambiente tranquilo e com hora marcada, para você ser atendido sem pressa e sem fila.</p>
-        </section>
+          <p className="whitespace-pre-line">{shop.about}</p>
+        </section>}
         <section>
           <h2>Localização</h2>
-          <p>{loja.endereco}</p>
-          <p>{loja.telefone}</p>
-          <a className="btn vazado compacto mt-3" href={loja.mapa} target="_blank" rel="noopener noreferrer">Abrir no Google Maps</a>
+          <p>{endereco}</p>
+          {telefone && <p><a className="underline" href={"tel:+55" + shop!.phone}>{telefone}</a></p>}
+          {mapa && <a className="btn vazado compacto mt-3" href={mapa} target="_blank" rel="noopener noreferrer">Abrir no Google Maps</a>}
         </section>
         {data && <section>
           <h2>Horário de funcionamento</h2>

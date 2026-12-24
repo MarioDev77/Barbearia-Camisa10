@@ -139,3 +139,5 @@ img.foto { width: 4.5rem; height: 4.5rem; flex: none; border-radius: 50%; object
 input[type="time"] { color-scheme: dark; }
 .foto-item { width: 4.5rem; height: 4.5rem; flex: none; border-radius: 4px; object-fit: cover; border: 1px solid var(--ouro); }
 .foto-item.vazia { display: grid; place-items: center; border-style: dashed; color: var(--cinza); font-size: .7rem; }
+textarea { display: block; width: 100%; margin-top: .25rem; padding: .8rem; background: #000; border: 1px solid #555; border-radius: 3px; }
+textarea:focus { border-color: var(--ouro); }

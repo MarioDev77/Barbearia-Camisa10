@@ -105,6 +105,26 @@ admin.post("/products/:id", async (req, res) => {
   res.json({ saved: true });
 });
 
+export function shopInput(body: any) {
+  const logo = body?.logo || null;
+  if (![body?.phone, body?.address, body?.map_url, body?.about].every(v => typeof v === "string") || !validPhoto(logo)) return null;
+  const [phone, address, map, about] = [body.phone, body.address, body.map_url, body.about].map(v => v.trim());
+  const digits = phone.replace(/\D/g, "");
+  if ((phone && !/^\d{10,11}$/.test(digits)) || address.length < 5 || address.length > 200 ||
+      (map && !/^https:\/\/[^\s"<>]{4,300}$/.test(map)) || about.length > 1000) return null;
+  return [digits, address, map, about, logo];
+}
+export const getShop = async () =>
+  (await pool.query("select phone, address, map_url, about, logo from shop_settings")).rows[0];
+
+admin.get("/shop", async (_req, res) => res.json(await getShop()));
+admin.post("/shop", async (req, res) => {
+  const values = shopInput(req.body);
+  if (!values) return void res.status(400).json({ error: "Confira o telefone (com DDD), o endereço, o link do mapa (https) e o tamanho do logo." });
+  await pool.query("update shop_settings set phone=$1,address=$2,map_url=$3,about=$4,logo=$5", values);
+  res.json({ saved: true });
+});
+
 admin.post("/hours", async (req, res) => {
   const days = req.body?.days;
   const valid = Array.isArray(days) && days.length === 7 && new Set(days.map(d => d?.weekday)).size === 7 && days.every(d =>

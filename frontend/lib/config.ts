@@ -5,7 +5,6 @@ export const loja = {
   nome: "Camisa 10",
   endereco: "R. Trinta e Um de Março, 120 - Crisópolis, BA, 48480-000",
   mapa: "https://maps.app.goo.gl/TptG6XfGpExBTmEH9",
-  telefone: "Telefone a definir",
 };
 
 export const servicos = [
