@@ -31,10 +31,19 @@ export default function Notificacoes() {
         return;
       }
       const registration = await navigator.serviceWorker.ready;
-      const sub = await registration.pushManager.getSubscription()
-        ?? await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes(key!) });
-      await api("admin/push", sub.toJSON());
+      // inscrição feita com uma chave antiga não recebe mais: refaz
+      let atual = await registration.pushManager.getSubscription();
+      const usada = atual?.options.applicationServerKey;
+      if (atual && usada && new Uint8Array(usada).join() !== bytes(key!).join()) {
+        await atual.unsubscribe();
+        atual = null;
+      }
+      const sub = atual ?? await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes(key!) });
+      const envio = await api<{ sent?: number; errors?: string[] }>("admin/push", sub.toJSON());
       setActive(true);
+      setStatus(envio.errors?.length ? "O servidor não conseguiu enviar (erro " + envio.errors.join(", ") + ")."
+        : envio.sent ? "Aviso enviado. Se não aparecer, libere as notificações do navegador nas configurações do aparelho."
+        : "Nenhum aviso enviado. Atualize o back-end.");
     } catch {
       setStatus("Não foi possível ativar. Tente novamente.");
     }

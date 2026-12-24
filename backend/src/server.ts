@@ -153,8 +153,8 @@ app.use("/admin", admin);
 app.get("/admin/push", (_req, res) => res.json({ key: pushKey() }));
 app.post("/admin/push", async (req, res) => {
   if (!(await saveSubscription(req.body))) { res.status(400).json({ error: "Inscrição inválida." }); return; }
-  void notifyBarber("Notificações ativadas", "Você será avisado a cada novo agendamento.");
-  res.json({ saved: true });
+  const result = await notifyBarber("Notificações ativadas", "Você será avisado a cada novo agendamento.");
+  res.json({ saved: true, ...result });
 });
 
 app.get("/admin/overview", async (req, res) => {

@@ -29,22 +29,27 @@ export async function saveSubscription(body: any) {
 
 // Nunca lança erro: uma falha no aviso não pode atrapalhar o agendamento.
 export async function notifyBarber(title: string, body: string, extra: object = {}) {
-  if (!enabled) return;
+  const result = { sent: 0, errors: [] as string[] };
+  if (!enabled) return result;
   try {
     const { rows } = await pool.query("select endpoint, p256dh, auth from push_subscriptions");
     await Promise.all(rows.map(async row => {
       try {
         await webpush.sendNotification({ endpoint: row.endpoint, keys: { p256dh: row.p256dh, auth: row.auth } },
           JSON.stringify({ title, body, ...extra }), { TTL: 86400, urgency: "high", timeout: 10000 });
+        result.sent++;
       } catch (error) {
         const status = (error as { statusCode?: number }).statusCode;
+        result.errors.push(String(status ?? (error as Error).message));
         if (status === 404 || status === 410) await pool.query("delete from push_subscriptions where endpoint=$1", [row.endpoint]);
         else console.error("[push] falha no envio:", status ?? error);
       }
     }));
   } catch (error) {
     console.error("[push]", error);
+    result.errors.push("banco de dados");
   }
+  return result;
 }
 
 export async function notifyAppointment(kind: "novo" | "cancelado", id: string) {
