@@ -5,7 +5,7 @@ import { reais } from "@/lib/agenda";
 
 export const formas: Record<string, string> = { pix: "Pix", dinheiro: "Dinheiro", cartao: "Cartão" };
 type Lancamento = { id: string; date: string; kind: "venda" | "despesa"; description: string; amount: number; payment_method: string };
-type Props = { mes: string; hoje: string; atendimentos: { paid_amount: string; payment_method: string | null }[]; falhar: (e: unknown) => void };
+type Props = { mes: string; hoje: string; atendimentos: { date: string; name: string; service: string; paid_amount: string; payment_method: string | null }[]; falhar: (e: unknown) => void };
 
 export default function Caixa({ mes, hoje, atendimentos, falhar }: Props) {
   const novo = { date: hoje, kind: "venda", description: "", amount: "", payment_method: "pix" };
@@ -28,8 +28,25 @@ export default function Caixa({ mes, hoje, atendimentos, falhar }: Props) {
     ...lista.filter(l => l.kind === "venda").map(l => [l.payment_method, l.amount] as const)];
   const porForma = [...Object.keys(formas), ""].map(k => [formas[k] ?? "Não informado", entradas.filter(e => e[0] === k).reduce((t, e) => t + e[1], 0)] as const).filter(x => x[1] > 0);
 
+  // planilha para Excel/Google: separador ";" e vírgula decimal
+  function exportar() {
+    // o apóstrofo impede que um texto digitado por cliente vire fórmula
+    const celula = (v: string) => `"${(/^[=+\-@\t\r]/.test(v) ? "'" + v : v).replace(/"/g, '""')}"`;
+    const linha = (data: string, tipo: string, descricao: string, forma: string | null, valor: number) =>
+      [data.split("-").reverse().join("/"), tipo, descricao, formas[forma ?? ""] ?? "Não informado"].map(celula).join(";") + ";" + valor.toFixed(2).replace(".", ",");
+    const linhas = [
+      ...atendimentos.map(a => [a.date, linha(a.date, "Atendimento", `${a.service} - ${a.name}`, a.payment_method, Number(a.paid_amount))]),
+      ...lista.map(l => [l.date, linha(l.date, l.kind === "venda" ? "Venda" : "Despesa", l.description, l.payment_method, l.kind === "venda" ? l.amount : -l.amount)])
+    ].sort((a, b) => a[0].localeCompare(b[0])).map(x => x[1]);
+    const url = URL.createObjectURL(new Blob(["\ufeffData;Tipo;Descrição;Pagamento;Valor\r\n" + linhas.join("\r\n")], { type: "text/csv;charset=utf-8" }));
+    const link = Object.assign(document.createElement("a"), { href: url, download: `camisa10-${mes}.csv` });
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
   return <section className="grid gap-3">
     <h2>Caixa do mês</h2>
+    <button type="button" className="btn vazado" onClick={exportar}>Baixar planilha do mês</button>
     <div className="admin-stats">
       {[["Vendas", total("venda")], ["Despesas", total("despesa")], ["Saldo", cortes + total("venda") - total("despesa")]].map(([k, v]) =>
         <div key={k}><small>{k}</small><strong>{reais(Number(v))}</strong></div>)}

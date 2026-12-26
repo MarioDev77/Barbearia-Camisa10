@@ -65,5 +65,10 @@ test("bloqueio e agendamento pelo painel", async () => {
     const erased = (await call("/admin/overview?month=2026-01")).data.appointments[0];
     assert.deepEqual([erased.name, erased.phone, erased.no_shows], ["Removido", "", 1]);
     assert.equal((await call(`/admin/appointments/${auto.id}/erase`, {})).status, 409);
+    await call(`/admin/appointments/${auto.id}/reminded`, {});
+    const reminded = async () => (await call("/admin/overview?month=" + next.slice(0, 7))).data.appointments.find((a: any) => a.id === auto.id).reminded;
+    assert.equal(await reminded(), true);
+    await call(`/admin/appointments/${auto.id}/reschedule`, { date: next, time: "17:00" });
+    assert.equal(await reminded(), false);
   } finally { server.kill(); rmSync(dir, { recursive: true, force: true }); }
 });

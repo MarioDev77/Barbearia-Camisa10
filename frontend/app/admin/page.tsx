@@ -7,6 +7,7 @@ import InstalarApp from "@/components/InstalarApp";
 import Ajustes from "@/components/Ajustes";
 import Remarcar from "@/components/Remarcar";
 import Caixa, { formas } from "@/components/Caixa";
+import Lembretes from "@/components/Lembretes";
 import Bloqueios from "@/components/Bloqueios";
 import NovoAgendamento from "@/components/NovoAgendamento";
 
@@ -35,7 +36,7 @@ function whatsapp(a: Appointment) {
 export default function Admin() {
   const [data, setData] = useState<Overview>();
   const [date, setDate] = useState("");
-  const [tab, setTab] = useState<"agenda" | "financeiro" | "barbeiros" | "servicos" | "produtos" | "barbearia" | "funcionamento" | "bloqueios">("agenda");
+  const [tab, setTab] = useState<"agenda" | "financeiro" | "barbeiros" | "servicos" | "produtos" | "barbearia" | "funcionamento" | "bloqueios" | "lembretes">("agenda");
   const [period, setPeriod] = useState<"day" | "week" | "month">("day");
   const [error, setError] = useState("");
   const [open, setOpen] = useState("");
@@ -135,6 +136,7 @@ export default function Admin() {
       <nav className="admin-tabs">
         <button aria-pressed={tab === "agenda"} onClick={() => setTab("agenda")}>Agenda</button>
         <button aria-pressed={tab === "financeiro"} onClick={() => setTab("financeiro")}>Financeiro</button>
+        <button aria-pressed={tab === "lembretes"} onClick={() => setTab("lembretes")}>Lembretes</button>
         <button aria-pressed={tab === "barbeiros"} onClick={() => setTab("barbeiros")}>Barbeiros</button>
         <button aria-pressed={tab === "servicos"} onClick={() => setTab("servicos")}>Serviços e preços</button>
         <button aria-pressed={tab === "produtos"} onClick={() => setTab("produtos")}>Produtos</button>
@@ -142,7 +144,7 @@ export default function Admin() {
         <button aria-pressed={tab === "funcionamento"} onClick={() => setTab("funcionamento")}>Funcionamento</button>
         <button aria-pressed={tab === "bloqueios"} onClick={() => setTab("bloqueios")}>Bloqueios</button>
       </nav>
-      {tab === "bloqueios" ? <Bloqueios falhar={fail} /> : tab !== "agenda" && tab !== "financeiro" ? <Ajustes key={tab} aba={tab} falhar={fail} /> : <>
+      {tab === "lembretes" ? <Lembretes falhar={fail} /> : tab === "bloqueios" ? <Bloqueios falhar={fail} /> : tab !== "agenda" && tab !== "financeiro" ? <Ajustes key={tab} aba={tab} falhar={fail} /> : <>
       <div className="admin-controls">
         {tab === "agenda" ? <div className="flex gap-2">{([["day", "Dia"], ["week", "Semana"], ["month", "Mês"]] as const).map(([v, l]) =>
           <button key={v} className="opcao" aria-pressed={period === v} onClick={() => setPeriod(v)}>{l}</button>)}</div> : <b>Resumo do mês</b>}
