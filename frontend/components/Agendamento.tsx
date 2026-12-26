@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import EntrarEspera from "./EntrarEspera";
 import Calendario from "./Calendario";
 import FotoBarbeiro from "./FotoBarbeiro";
 import { salvarCodigo } from "./MeusAgendamentos";
@@ -25,6 +26,7 @@ export default function Agendamento({ services, hours, barbers, telefone }: { se
   const [dia, setDia] = useState<Date>();
   const [inicio, setInicio] = useState("");
   const [livres, setLivres] = useState<string[]>([]);
+  const [carregado, setCarregado] = useState("");
   const [nome, setNome] = useState("");
   const [fone, setFone] = useState("");
   const [revisar, setRevisar] = useState(false);
@@ -51,7 +53,7 @@ export default function Agendamento({ services, hours, barbers, telefone }: { se
     if (!servico || !dia || !barbeiro) return;
     let active = true;
     api<{ times: string[] }>("availability?serviceId=" + servico.id + "&date=" + chave(dia) + "&barberId=" + barbeiro.id)
-      .then(r => { if (active) { setLivres(r.times); setErro(""); } })
+      .then(r => { if (active) { setLivres(r.times); setCarregado(servico.id + chave(dia)); setErro(""); } })
       .catch(e => { if (active) setErro(e.message); });
     return () => { active = false; };
   }, [servico, dia, barbeiro]);
@@ -128,7 +130,9 @@ export default function Agendamento({ services, hours, barbers, telefone }: { se
     {servico && barbeiro && dia && <fieldset><legend>4. Escolha o horário</legend>
       {livres.length ? <div className="grid grid-cols-4 gap-2 sm:grid-cols-6">{livres.map(t =>
         <button key={t} className="opcao" aria-pressed={inicio === t} onClick={() => setInicio(t)}>{t}</button>
-      )}</div> : <p>Nenhum horário disponível nesta data.</p>}
+      )}</div> : carregado === servico.id + chave(dia)
+        ? <EntrarEspera key={servico.id + chave(dia)} serviceId={servico.id} data={chave(dia)} />
+        : <p>Buscando horários...</p>}
     </fieldset>}
     {inicio && <fieldset className="space-y-3"><legend>5. Seus dados</legend>
       <label className="block">Nome<input value={nome} onChange={e => setNome(e.target.value)} autoComplete="name" maxLength={120} /></label>

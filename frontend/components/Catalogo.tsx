@@ -64,6 +64,10 @@ export default function Catalogo() {
         <h1>Barbearia Camisa&nbsp;10</h1>
         <p>{endereco}</p>
         <button className="btn" onClick={() => abrir("agendar")}>Agendar horário</button>
+        <div className="flex flex-wrap justify-center gap-3 mt-3">
+          {shop?.phone && <a className="btn vazado compacto" href={`https://wa.me/55${shop.phone}`} target="_blank" rel="noopener noreferrer">WhatsApp</a>}
+          <a className="btn vazado compacto" href={loja.instagram} target="_blank" rel="noopener noreferrer">Instagram</a>
+        </div>
       </div>
 
       <div className="principal" id="conteudo">

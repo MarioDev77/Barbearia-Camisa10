@@ -10,6 +10,7 @@ import Remarcar from "@/components/Remarcar";
 import Caixa from "@/components/Caixa";
 import Avulsos from "@/components/Avulsos";
 import { formas } from "@/lib/lancamentos";
+import ListaEspera from "@/components/ListaEspera";
 import Lembretes from "@/components/Lembretes";
 import Bloqueios from "@/components/Bloqueios";
 import NovoAgendamento from "@/components/NovoAgendamento";
@@ -19,7 +20,7 @@ type Appointment = { id: string; name: string; phone: string | null; service: st
   payment_method: string | null; no_shows: number };
 type Overview = { demo: boolean; today: string; month: string; appointments: Appointment[] };
 
-const abas = [["agenda", "Agenda"], ["avulsos", "Vendas e avulsos"], ["financeiro", "Financeiro"], ["lembretes", "Lembretes"], ["barbeiros", "Barbeiros"],
+const abas = [["agenda", "Agenda"], ["avulsos", "Vendas e avulsos"], ["financeiro", "Financeiro"], ["lembretes", "Lembretes"], ["espera", "Lista de espera"], ["barbeiros", "Barbeiros"],
   ["servicos", "Serviços e preços"], ["produtos", "Produtos"], ["barbearia", "Barbearia"], ["funcionamento", "Funcionamento"], ["bloqueios", "Bloqueios"]] as const;
 type Aba = typeof abas[number][0];
 
@@ -144,7 +145,7 @@ export default function Admin() {
       <Notificacoes />
       <AbasAdmin abas={abas} ativa={tab} mudar={trocar} />
       <div key={tab} className="admin-conteudo" style={{ "--lado": lado } as React.CSSProperties}>
-      {tab === "lembretes" ? <Lembretes falhar={fail} /> : tab === "bloqueios" ? <Bloqueios falhar={fail} /> : tab !== "agenda" && tab !== "financeiro" && tab !== "avulsos" ? <Ajustes key={tab} aba={tab} falhar={fail} /> : <>
+      {tab === "lembretes" ? <Lembretes falhar={fail} /> : tab === "espera" ? <ListaEspera falhar={fail} /> : tab === "bloqueios" ? <Bloqueios falhar={fail} /> : tab !== "agenda" && tab !== "financeiro" && tab !== "avulsos" ? <Ajustes key={tab} aba={tab} falhar={fail} /> : <>
       <div className="admin-controls">
         {tab === "agenda" ? <div className="flex gap-2">{([["day", "Dia"], ["week", "Semana"], ["month", "Mês"]] as const).map(([v, l]) =>
           <button key={v} className="opcao" aria-pressed={period === v} onClick={() => setPeriod(v)}>{l}</button>)}</div> : <b>{tab === "avulsos" ? "Lançamentos do mês" : "Resumo do mês"}</b>}

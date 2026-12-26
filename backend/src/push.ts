@@ -60,8 +60,13 @@ export async function notifyAppointment(kind: "novo" | "cancelado" | "remarcado"
     if (!a) return;
     const [, month, day] = a.date.split("-");
     const semana = new Date(a.date + "T12:00:00Z").toLocaleDateString("pt-BR", { weekday: "long", timeZone: "UTC" });
+    let espera = "";
+    if (kind === "cancelado") {
+      const fila = await pool.query("select count(*)::int as n from waitlist where wish_date=$1::date", [a.date]);
+      if (fila.rows[0].n) espera = `. ${fila.rows[0].n} na lista de espera`;
+    }
     await notifyBarber({ novo: "Novo agendamento", cancelado: "Corte cancelado", remarcado: "Corte remarcado" }[kind],
-      `${a.name}, ${a.service} ${semana}, dia ${day}/${month} às ${a.time.slice(0, 5)}`, { kind, id, date: a.date });
+      `${a.name}, ${a.service} ${semana}, dia ${day}/${month} às ${a.time.slice(0, 5)}${espera}`, { kind, id, date: a.date });
   } catch (error) {
     console.error("[push]", error);
   }

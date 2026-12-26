@@ -1,6 +1,7 @@
 // usados enquanto os dados da barbearia carregam do banco
 export const loja = {
   nome: "Camisa 10",
+  instagram: "https://www.instagram.com/camisa_10_barbearia/",
   endereco: "R. Trinta e Um de Março, 120 - Crisópolis, BA, 48480-000",
   mapa: "https://maps.app.goo.gl/TptG6XfGpExBTmEH9",
 };

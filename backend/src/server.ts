@@ -5,6 +5,7 @@ import { checkPassword, configured, createToken, validToken } from "./auth.js";
 import { admin, listBarbers, listProducts, getShop } from "./admin.js";
 import { notifyAppointment, notifyBarber, pushKey, saveSubscription } from "./push.js";
 import { clientIp, limiter } from "./limit.js";
+import { waitlist, adminWaitlist } from "./waitlist.js";
 import { eraseClients } from "./privacy.js";
 import { bookingInput, withinHorizon, validDate, validId } from "./validation.js";
 
@@ -132,6 +133,8 @@ app.post("/appointments/:id/reschedule", async (req, res) => {
   void notifyAppointment("remarcado", req.params.id);
 });
 
+app.use("/waitlist", waitlist);
+
 // Área administrativa: exige ADMIN_PASSWORD (mínimo de 12 caracteres).
 const failures = limiter(10, 15 * 60 * 1000);
 // chave da sessão: com SESSION_SECRET, um token vazado não serve para adivinhar a senha
@@ -171,6 +174,7 @@ app.use("/admin", (req, res, next) => {
 
 app.use(withPhoto, express.json({ limit: "300kb" }));
 app.use("/admin", admin);
+app.use("/admin/waitlist", adminWaitlist);
 
 app.get("/admin/push", (_req, res) => res.json({ key: pushKey() }));
 app.post("/admin/push", async (req, res) => {
