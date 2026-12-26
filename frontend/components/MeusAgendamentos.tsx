@@ -2,8 +2,10 @@
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { reais, diaDaSemana } from "@/lib/agenda";
+import Remarcar from "./Remarcar";
 
-type Item = { id: string; service: string; date: string; time: string; status: string; total_price: string; confirmed_by_barber: boolean };
+type Item = { id: string; service: string; date: string; time: string; status: string; total_price: string; confirmed_by_barber: boolean;
+  service_id: string; barber_id: string; cancel_hours: number; can_change: boolean };
 const CHAVE = "camisa10:agendamentos";
 
 function lerCodigos(): string[] {
@@ -44,10 +46,14 @@ export default function MeusAgendamentos() {
 
       {!itens && !erro && <p>Carregando...</p>}
       {itens?.length === 0 && <p>Os horários que você marcar neste aparelho aparecem aqui.</p>}
-      <ul className="lista">{itens?.map(i => <li key={i.id}>
+      <ul className="lista">{itens?.map(i => <li key={i.id} className="flex-wrap">
         {quando(i)}
         <span className="text-right"><b>{situacao(i)}</b>
-          {i.status === "confirmed" && <button className="block ml-auto underline cursor-pointer" onClick={() => { if (confirm(`Cancelar o horário de ${diaDaSemana(i.date)} às ${i.time.slice(0, 5)}?`)) cancelar(i.id); }}>Cancelar horário</button>}</span>
+          {i.can_change && <button className="block ml-auto underline cursor-pointer" onClick={() => { if (confirm(`Cancelar o horário de ${diaDaSemana(i.date)} às ${i.time.slice(0, 5)}?`)) cancelar(i.id); }}>Cancelar horário</button>}</span>
+        {i.can_change && <Remarcar id={i.id} serviceId={i.service_id} barberId={i.barber_id} salvo={() => { carregar().catch(falhar); }} />}
+        {i.status === "confirmed" && <small className="block w-full">{i.can_change
+          ? `Remarque ou cancele até ${i.cancel_hours}h antes.`
+          : `Faltam menos de ${i.cancel_hours}h: fale com a barbearia.`}</small>}
       </li>)}</ul>
   </div>;
 }

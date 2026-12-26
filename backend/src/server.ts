@@ -92,7 +92,7 @@ app.post("/appointments/lookup", async (req, res) => {
     res.status(400).json({ error: "Código inválido." });
     return;
   }
-  const result = await pool.query("select a.id, s.name as service, a.appointment_date::text as date, a.start_time::text as time, a.status, a.total_price, a.whatsapp_confirmed_at is not null as confirmed_by_barber from appointments a join services s on s.id=a.service_id where a.id = any($1::uuid[]) order by a.appointment_date desc, a.start_time desc", [ids]);
+  const result = await pool.query("select a.id, s.name as service, a.appointment_date::text as date, a.start_time::text as time, a.status, a.total_price, a.whatsapp_confirmed_at is not null as confirmed_by_barber, a.service_id, (select id from barbers where name=a.barber_name) as barber_id, k.cancellation_hours as cancel_hours, a.status='confirmed' and a.appointment_date + a.start_time >= (now() at time zone 'America/Sao_Paulo') + make_interval(hours => k.cancellation_hours) as can_change from appointments a join services s on s.id=a.service_id cross join booking_settings k where a.id = any($1::uuid[]) order by a.appointment_date desc, a.start_time desc", [ids]);
   res.json(result.rows);
 });
 
@@ -108,6 +108,27 @@ app.post("/appointments/:id/cancel", async (req, res) => {
   }
   res.json({ cancelled: true });
   void notifyAppointment("cancelado", req.params.id);
+});
+
+app.post("/appointments/:id/reschedule", async (req, res) => {
+  const { date, time } = req.body ?? {};
+  if (!validId(req.params.id) || !validDate(date) || !withinHorizon(date) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) {
+    res.status(400).json({ error: "Escolha um dia e horário válidos." });
+    return;
+  }
+  const ip = clientIp(req);
+  if (bookings.blocked(ip)) { res.status(429).json({ error: "Muitas tentativas. Tente mais tarde." }); return; }
+  bookings.add(ip);
+  try {
+    const result = await pool.query("select reschedule_appointment($1::uuid, $2::date, $3::time) as done", [req.params.id, date, time]);
+    if (!result.rows[0].done) { res.status(409).json({ error: "O prazo para remarcar este horário já passou." }); return; }
+  } catch (error) {
+    if ((error as { code?: string }).code !== "P0001") throw error;
+    res.status(409).json({ error: "Horário indisponível. Escolha outro." });
+    return;
+  }
+  res.json({ rescheduled: true });
+  void notifyAppointment("remarcado", req.params.id);
 });
 
 // Área administrativa: exige ADMIN_PASSWORD (mínimo de 12 caracteres).

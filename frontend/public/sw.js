@@ -8,7 +8,7 @@ self.addEventListener("push", event => {
     body: data.body, icon: "/icon-192.png", data,
     tag: data.id ? data.kind + data.id : undefined,
     requireInteraction: true, vibrate: [200, 100, 200],
-    actions: data.kind === "novo" ? [{ action: "confirmar", title: "Confirmar" }] : []
+    actions: data.kind === "novo" || data.kind === "remarcado" ? [{ action: "confirmar", title: "Confirmar" }] : []
   }));
 });
 

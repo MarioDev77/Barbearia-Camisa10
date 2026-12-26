@@ -52,7 +52,7 @@ export async function notifyBarber(title: string, body: string, extra: object = 
   return result;
 }
 
-export async function notifyAppointment(kind: "novo" | "cancelado", id: string) {
+export async function notifyAppointment(kind: "novo" | "cancelado" | "remarcado", id: string) {
   if (!enabled) return;
   try {
     const { rows } = await pool.query("select coalesce(a.client_name, c.name) as name, s.name as service, a.appointment_date::text as date, a.start_time::text as time from appointments a join clients c on c.id=a.client_id join services s on s.id=a.service_id where a.id=$1", [id]);
@@ -60,7 +60,7 @@ export async function notifyAppointment(kind: "novo" | "cancelado", id: string) 
     if (!a) return;
     const [, month, day] = a.date.split("-");
     const semana = new Date(a.date + "T12:00:00Z").toLocaleDateString("pt-BR", { weekday: "long", timeZone: "UTC" });
-    await notifyBarber(kind === "novo" ? "Novo agendamento" : "Corte cancelado",
+    await notifyBarber({ novo: "Novo agendamento", cancelado: "Corte cancelado", remarcado: "Corte remarcado" }[kind],
       `${a.name}, ${a.service} ${semana}, dia ${day}/${month} às ${a.time.slice(0, 5)}`, { kind, id, date: a.date });
   } catch (error) {
     console.error("[push]", error);

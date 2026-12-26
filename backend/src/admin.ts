@@ -191,3 +191,25 @@ admin.post("/appointments", async (req, res) => {
     res.status(409).json({ error: "Esse horário já está ocupado ou passa da meia-noite." });
   }
 });
+
+admin.get("/settings", async (_req, res) => res.json((await pool.query("select cancellation_hours from booking_settings where id=1")).rows[0]));
+admin.post("/settings", async (req, res) => {
+  const hours = req.body?.cancellation_hours;
+  if (!Number.isInteger(hours) || hours < 0 || hours > 168) return void res.status(400).json(invalid);
+  await pool.query("update booking_settings set cancellation_hours=$1 where id=1", [hours]);
+  res.json({ saved: true });
+});
+// o barbeiro remarca para qualquer horário sem conflito
+admin.post("/appointments/:id/reschedule", async (req, res) => {
+  const { date, time: start } = req.body ?? {};
+  if (!validId(req.params.id) || !validDate(date) || !time(start)) return void res.status(400).json(invalid);
+  try {
+    const { rows } = await pool.query("update appointments set appointment_date=$2::date, start_time=$3::time, end_time=$3::time + (end_time - start_time), whatsapp_confirmed_at=now() where id=$1 and status='confirmed' returning id", [req.params.id, date, start]);
+    if (!rows.length) return void res.status(409).json({ error: "Este agendamento não está mais aberto." });
+    res.json({ saved: true });
+  } catch (error) {
+    const code = (error as { code?: string }).code;
+    if (code !== "P0001" && code !== "23514") throw error;
+    res.status(409).json({ error: "Esse horário já está ocupado ou passa da meia-noite." });
+  }
+});

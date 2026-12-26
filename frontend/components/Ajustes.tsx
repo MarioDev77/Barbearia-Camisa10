@@ -129,6 +129,17 @@ function DadosBarbearia({ falhar }: { falhar: Props["falhar"] }) {
   </form>;
 }
 
+function Prazo({ falhar }: { falhar: Props["falhar"] }) {
+  const [horas, setHoras] = useState("");
+  const [estado, salvar] = useSalvar(falhar);
+  useEffect(() => { api<{ cancellation_hours: number }>("admin/settings").then(r => setHoras(String(r.cancellation_hours))).catch(falhar); }, []);
+  return <form className="cartao mb-3" onSubmit={e => { e.preventDefault(); salvar(() => api("admin/settings", { cancellation_hours: Number(horas) })); }}>
+    <label>Cliente pode cancelar ou remarcar até quantas horas antes?<input required type="number" min="0" max="168" value={horas} onChange={e => setHoras(e.target.value)} /></label>
+    <button className="btn">Salvar prazo</button>
+    {estado && <p role="status">{estado}</p>}
+  </form>;
+}
+
 function Funcionamento({ falhar }: { falhar: Props["falhar"] }) {
   const [dias, setDias] = useState<Hours[]>();
   const [estado, salvar] = useSalvar(falhar);
@@ -164,7 +175,7 @@ export default function Ajustes({ aba, falhar }: Props) {
   const carregar = async () => { setLista(await api<any[]>(rota)); };
   useEffect(() => { if (aba !== "funcionamento" && aba !== "barbearia") carregar().catch(falhar); }, []);
 
-  if (aba === "funcionamento") return <Funcionamento falhar={falhar} />;
+  if (aba === "funcionamento") return <><Prazo falhar={falhar} /><Funcionamento falhar={falhar} /></>;
   if (aba === "barbearia") return <DadosBarbearia falhar={falhar} />;
   if (!lista) return <p>Carregando...</p>;
   const depoisDeCriar = async () => { await carregar(); setVersao(v => v + 1); }; // limpa o formulário

@@ -34,5 +34,18 @@ test("bloqueio e agendamento pelo painel", async () => {
     const item = (await call("/admin/overview?month=" + date.slice(0, 7))).data.appointments[0];
     assert.equal(item.phone, "");
     assert.equal((await call(`/admin/appointments/${item.id}/status`, { status: "completed", paidAmount: 35 })).status, 409);
+    const next = new Date(day.getTime() + 7 * 864e5).toISOString().slice(0, 10);
+    const slots = async () => (await call(`/availability?serviceId=${serviceId}&date=${next}`)).data.times as string[];
+    assert.equal((await call("/admin/appointments", { ...walkIn, date: next, time: "09:00" })).status, 201);
+    const duration = (await call("/services")).data[0].duration_minutes, end = `${String(9 + Math.floor(duration / 60)).padStart(2, "0")}:${String(duration % 60).padStart(2, "0")}`;
+    assert.ok((await slots()).includes(end), "horário logo após o anterior");
+    const booked = (await call("/appointments", { serviceId, barberId, date: next, time: "14:00", name: "Cliente", phone: "75999999999" })).data;
+    const path = `/appointments/${booked.id}/reschedule`;
+    assert.equal((await call(path, { date: next, time: "09:00" })).status, 409);
+    assert.equal((await call("/appointments/lookup", { ids: [booked.id] })).data[0].status, "confirmed");
+    assert.equal((await call(path, { date: next, time: "14:30" })).status, 200);
+    assert.equal((await call("/appointments/lookup", { ids: [booked.id] })).data[0].time.slice(0, 5), "14:30");
+    assert.equal((await call(`/admin/appointments/${booked.id}/reschedule`, { date: next, time: "09:00" })).status, 409);
+    assert.equal((await call("/admin/settings", { cancellation_hours: 3 })).status, 200);
   } finally { server.kill(); rmSync(dir, { recursive: true, force: true }); }
 });

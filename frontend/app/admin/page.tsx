@@ -5,6 +5,7 @@ import { reais } from "@/lib/agenda";
 import Notificacoes from "@/components/Notificacoes";
 import InstalarApp from "@/components/InstalarApp";
 import Ajustes from "@/components/Ajustes";
+import Remarcar from "@/components/Remarcar";
 import Bloqueios from "@/components/Bloqueios";
 import NovoAgendamento from "@/components/NovoAgendamento";
 
@@ -162,6 +163,7 @@ export default function Admin() {
                 onClick={() => run(() => api("admin/appointments/" + a.id + "/confirm", {}))}>Marcar como confirmado</button>}
               {a.status !== "cancelled" && <button className="btn vazado" disabled={busy || paid === "" || Number(paid) < 0 || a.date > data.today} onClick={() => update(a, "completed")}>Concluir e registrar valor</button>}
               {a.status === "confirmed" && <button className="btn vazado" disabled={busy} onClick={() => { if (confirm(`Cancelar o horário de ${a.name}, ${br(a.date)} às ${a.time.slice(0, 5)}?`)) update(a, "cancelled"); }}>Cancelar horário</button>}
+              {a.status === "confirmed" && <Remarcar id={a.id} salvo={() => { setOpen(""); setReload(n => n + 1); }} />}
             </div>
           </div>}
         </li>)}</ul>}
