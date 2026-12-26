@@ -46,7 +46,7 @@
   .calendario .dia { border-color: transparent; }
   .lista li { display: flex; justify-content: space-between; gap: 1rem; padding-block: .85rem; border-top: 1px solid var(--linha); }
   .lista b { color: var(--ouro); }
-  .painel { border: 1px solid var(--ouro); border-radius: 4px; padding: 1.25rem; display: grid; gap: 1rem; }
+  .painel { scroll-margin-top: 5.5rem; border: 1px solid var(--ouro); border-radius: 4px; padding: 1.25rem; display: grid; gap: 1rem; }
   .resumo div { display: flex; justify-content: space-between; gap: 1rem; padding-block: .35rem; }
   .resumo dt { color: var(--cinza); }
   .aviso { border-left: 3px solid var(--ouro); padding: .5rem .75rem; }

@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Calendario from "./Calendario";
 import FotoBarbeiro from "./FotoBarbeiro";
 import { salvarCodigo } from "./MeusAgendamentos";
@@ -34,11 +34,10 @@ export default function Agendamento({ services, hours, barbers, telefone }: { se
   const [saiuDoFone, setSaiuDoFone] = useState(false);
   const painel = useRef<HTMLDivElement>(null);
 
-  // mostra o resultado na tela e acompanha a confirmação do barbeiro
-  useEffect(() => {
-    if (!booking) return;
-    painel.current?.scrollIntoView({ block: "center" });
-  }, [booking]);
+  // revisão e confirmação aparecem já no lugar, sem rolagem animada até o fim da página
+  useLayoutEffect(() => {
+    if (revisar || booking) painel.current?.scrollIntoView({ block: "start", behavior: "instant" });
+  }, [revisar, booking]);
 
   useEffect(() => {
     const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date());
@@ -91,7 +90,7 @@ export default function Agendamento({ services, hours, barbers, telefone }: { se
     <button className="btn vazado" onClick={reiniciar}>Fazer outro agendamento</button>
   </div>;
 
-  if (revisar) return <div className="painel">
+  if (revisar) return <div className="painel" ref={painel}>
     <h3>Confira seus dados</h3>
     {erro && <p role="alert" className="aviso">{erro}</p>}
     <dl className="resumo">
