@@ -46,6 +46,7 @@ export default function Catalogo() {
   const telefone = shop?.phone.replace(/^(\d{2})(\d{4,5})(\d{4})$/, "($1) $2-$3");
 
   return <>
+    <a className="pular" href="#conteudo">Pular para o agendamento</a>
     <header className="topo"><div className="pagina topo-linha">
       <span className="marca">Camisa 10</span>
       <nav aria-label="Principal">
@@ -127,5 +128,9 @@ export default function Catalogo() {
         {data?.demo && <a className="underline" href="/admin">Painel administrativo de demonstração</a>}
       </aside>
     </main>
+    <footer className="pagina rodape">
+      <a href="/privacidade">Privacidade</a><a href="/termos">Termos, cancelamento e reembolso</a><a href="/cookies">Cookies</a>
+      {[loja.razaoSocial, loja.cnpj && "CNPJ " + loja.cnpj, loja.email].filter(Boolean).map(t => <span key={String(t)}>{t}</span>)}
+    </footer>
   </>;
 }

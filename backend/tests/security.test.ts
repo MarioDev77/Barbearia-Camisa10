@@ -26,7 +26,7 @@ test("segurança pela API", async t => {
   let date = "", times: string[] = [];
   for (let n = 3; n < 20 && times.length < 8; n++) { date = day(n); times = await slots(date); }
   const book = (time: string, name: string, d = date) =>
-    call("/appointments", { serviceId: service, barberId: barber, date: d, time, name, phone: "75988887777" }, from("1.1.1.1"));
+    call("/appointments", { accepted: true, serviceId: service, barberId: barber, date: d, time, name, phone: "75988887777" }, from("1.1.1.1"));
 
   await t.test("área administrativa nega sem login ou com token falso", async () => {
     for (const path of ["/admin/overview", "/admin/barbers", "/admin/services"]) {

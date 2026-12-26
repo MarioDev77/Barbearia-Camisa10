@@ -15,6 +15,7 @@ waitlist.post("/", async (req, res) => {
   // mesmas regras de nome, telefone, serviço e data do agendamento (a hora não é usada)
   const input = bookingInput({ ...req.body, time: "00:00" });
   if (!input || !withinHorizon(input.date)) { res.status(400).json({ error: "Confira o nome, o telefone e o dia." }); return; }
+  if (req.body.accepted !== true) { res.status(400).json({ error: "Aceite os Termos de Uso para entrar na lista." }); return; }
   pedidos.add(ip);
   const { rows } = await pool.query("select 1 from services where id=$1 and active", [input.serviceId]);
   if (!rows.length) { res.status(409).json({ error: "Serviço indisponível." }); return; }

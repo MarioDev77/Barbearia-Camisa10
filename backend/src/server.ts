@@ -67,10 +67,16 @@ app.post("/appointments", async (req, res) => {
     res.status(400).json({ error: "Escolha uma data nos próximos 30 dias." });
     return;
   }
+  if (req.body.accepted !== true) {
+    res.status(400).json({ error: "Aceite os Termos de Uso para agendar. Se não vir a opção, recarregue a página." });
+    return;
+  }
   bookings.add(ip);
   try {
     const result = await pool.query("select id, service_name, appointment_date::text, start_time::text, total_price, (select duration_minutes from services where id=$1) as duration_minutes from book_appointment($1::uuid, $2::date, $3::time, $4, $5, $6, $7::uuid)",
       [input.serviceId, input.date, input.time, input.name, phones.encrypt(input.phone), phones.hash(input.phone), await barberOrDefault(req.body.barberId)]);
+    // registro do aceite; uma falha aqui não desfaz o horário já marcado
+    await pool.query("update appointments set terms_version=$2 where id=$1", [result.rows[0].id, "2026-12"]).catch(e => console.error("[aceite]", e));
     res.status(201).json(result.rows[0]);
     void notifyAppointment("novo", result.rows[0].id);
   } catch (error) {

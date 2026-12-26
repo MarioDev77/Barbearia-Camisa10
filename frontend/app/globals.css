@@ -10,7 +10,7 @@
   h3 { font-size: 1.75rem; }
   legend { font-size: 1.4rem; margin-bottom: .75rem; }
   small { color: var(--cinza); }
-  input { display: block; width: 100%; margin-top: .25rem; padding: .8rem; background: #000; border: 1px solid #555; border-radius: 3px; transition: border-color .2s; }
+  input { display: block; width: 100%; margin-top: .25rem; padding: .8rem; background: #000; border: 1px solid #777; border-radius: 3px; transition: border-color .2s; }
   input:focus { border-color: var(--ouro); }
   section { padding-block: 3rem; border-bottom: 1px solid var(--linha); }
   footer { padding-block: 2rem; color: var(--cinza); }
@@ -158,8 +158,17 @@ img.foto { width: 4.5rem; height: 4.5rem; flex: none; border-radius: 50%; object
 input[type="time"] { color-scheme: dark; }
 .foto-item { width: 4.5rem; height: 4.5rem; flex: none; border-radius: 4px; object-fit: cover; border: 1px solid var(--ouro); }
 .foto-item.vazia { display: grid; place-items: center; border-style: dashed; color: var(--cinza); font-size: .7rem; }
-textarea { display: block; width: 100%; margin-top: .25rem; padding: .8rem; background: #000; border: 1px solid #555; border-radius: 3px; }
+textarea { display: block; width: 100%; margin-top: .25rem; padding: .8rem; background: #000; border: 1px solid #777; border-radius: 3px; }
 textarea:focus { border-color: var(--ouro); }
 
-select { display: block; width: 100%; margin-top: .25rem; padding: .8rem; background: #000; color: inherit; border: 1px solid #555; border-radius: 3px; }
+select { display: block; width: 100%; margin-top: .25rem; padding: .8rem; background: #000; color: inherit; border: 1px solid #777; border-radius: 3px; }
 select:focus { border-color: var(--ouro); }
+
+.aceite { display: flex; gap: .6rem; align-items: flex-start; }
+.aceite input { width: 1.25rem; height: 1.25rem; flex: none; margin: .15rem 0 0; accent-color: var(--ouro); }
+.aceite a, .rodape a, .documento a { text-decoration: underline; }
+.rodape { display: flex; flex-wrap: wrap; gap: 1.25rem; justify-content: center; }
+.documento { max-width: 42rem; margin-inline: auto; padding: 2rem 1.25rem; line-height: 1.7; }
+.documento h2 { margin: 1.75rem 0 .5rem; font-size: 1.25rem; }
+.pular { position: absolute; left: -999px; } .pular:focus { left: 1rem; top: 1rem; z-index: 20; background: #fff; color: #000; padding: .5rem 1rem; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

@@ -39,7 +39,7 @@ test("bloqueio e agendamento pelo painel", async () => {
     assert.equal((await call("/admin/appointments", { ...walkIn, date: next, time: "09:00" })).status, 201);
     const duration = (await call("/services")).data[0].duration_minutes, end = `${String(9 + Math.floor(duration / 60)).padStart(2, "0")}:${String(duration % 60).padStart(2, "0")}`;
     assert.ok((await slots()).includes(end), "horário logo após o anterior");
-    const booked = (await call("/appointments", { serviceId, barberId, date: next, time: "14:00", name: "Cliente", phone: "75999999999" })).data;
+    const booked = (await call("/appointments", { accepted: true, serviceId, barberId, date: next, time: "14:00", name: "Cliente", phone: "75999999999" })).data;
     const path = `/appointments/${booked.id}/reschedule`;
     assert.equal((await call(path, { date: next, time: "09:00" })).status, 409);
     assert.equal((await call("/appointments/lookup", { ids: [booked.id] })).data[0].status, "confirmed");
@@ -56,7 +56,7 @@ test("bloqueio e agendamento pelo painel", async () => {
     assert.equal((await call("/admin/entries?month=" + date.slice(0, 7))).data.length, 0);
     assert.equal((await call("/admin/entries", { ...entry, kind: "corte" })).status, 201);
     assert.equal((await call("/admin/entries?month=" + date.slice(0, 7))).data[0].kind, "corte");
-    const auto = (await call("/appointments", { serviceId, barberId, date: next, time: "16:00", name: "Auto", phone: "+55 (75) 98888-7777" })).data;
+    const auto = (await call("/appointments", { accepted: true, serviceId, barberId, date: next, time: "16:00", name: "Auto", phone: "+55 (75) 98888-7777" })).data;
     assert.equal((await call("/appointments/lookup", { ids: [auto.id] })).data[0].confirmed_by_barber, true);
     assert.equal((await call(`/admin/appointments/${auto.id}/status`, { status: "no_show", paidAmount: 0 })).status, 409);
     const past = (await call("/admin/appointments", { ...walkIn, date: "2026-01-06", time: "10:00", phone: "75977776666" }));

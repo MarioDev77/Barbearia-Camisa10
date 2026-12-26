@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import EntrarEspera from "./EntrarEspera";
+import Aceite from "./Aceite";
 import Calendario from "./Calendario";
 import FotoBarbeiro from "./FotoBarbeiro";
 import { salvarCodigo } from "./MeusAgendamentos";
@@ -27,6 +28,7 @@ export default function Agendamento({ services, hours, barbers, telefone }: { se
   const [inicio, setInicio] = useState("");
   const [livres, setLivres] = useState<string[]>([]);
   const [carregado, setCarregado] = useState("");
+  const [aceite, setAceite] = useState(false);
   const [nome, setNome] = useState("");
   const [fone, setFone] = useState("");
   const [revisar, setRevisar] = useState(false);
@@ -62,7 +64,7 @@ export default function Agendamento({ services, hours, barbers, telefone }: { se
     if (!servico || !dia || !barbeiro || !inicio || busy) return;
     setBusy(true); setErro("");
     try {
-      const result = await api<Booking>("appointments", { serviceId: servico.id, date: chave(dia), time: inicio, name: nome, phone: fone, barberId: barbeiro.id });
+      const result = await api<Booking>("appointments", { serviceId: servico.id, date: chave(dia), time: inicio, name: nome, phone: fone, barberId: barbeiro.id, accepted: aceite });
       setBooking(result);
       salvarCodigo(result.id);
     } catch (e) {
@@ -74,7 +76,7 @@ export default function Agendamento({ services, hours, barbers, telefone }: { se
 
   function reiniciar() {
     setServico(undefined); setBarbeiro(barbers.length === 1 ? barbers[0] : undefined); setDia(undefined); setInicio(""); setNome(""); setFone("");
-    setRevisar(false); setBooking(undefined); setErro(""); setSaiuDoFone(false);
+    setAceite(false); setRevisar(false); setBooking(undefined); setErro(""); setSaiuDoFone(false);
   }
 
   if (booking) return <div className="painel" role="status" ref={painel}>
@@ -138,7 +140,8 @@ export default function Agendamento({ services, hours, barbers, telefone }: { se
       <label className="block">Nome<input value={nome} onChange={e => setNome(e.target.value)} autoComplete="name" maxLength={120} /></label>
       <label className="block">Telefone com DDD<input value={fone} onChange={e => setFone(mascararTelefone(e.target.value))} onBlur={() => setSaiuDoFone(true)} type="tel" inputMode="tel" autoComplete="tel" placeholder="(75) 99999-9999" /></label>
       {saiuDoFone && fone && !telefoneValido(fone) && <p role="alert" className="aviso">Confira o DDD e o número do telefone.</p>}
-      <button className="btn w-full" disabled={nome.trim().length < 2 || !telefoneValido(fone)}
+      <Aceite marcado={aceite} mudar={setAceite} />
+      <button className="btn w-full" disabled={!aceite || nome.trim().length < 2 || !telefoneValido(fone)}
         onClick={() => setRevisar(true)}>Revisar agendamento</button>
       <details><summary className="cursor-pointer underline">Como usamos seus dados</summary>
         <p>Usamos seu nome e telefone só para o agendamento e o contato sobre ele. O telefone é guardado criptografado. Nome e telefone são apagados 12 meses após o último horário. Para apagar antes, fale com a barbearia.</p>
