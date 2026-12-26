@@ -54,13 +54,33 @@
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
 
 
-.admin-wrap { max-width: 56rem; margin: auto; padding: 1.5rem 1rem 4rem; display: grid; gap: 1.25rem; }
+.admin-wrap { overflow-x: clip; max-width: 56rem; margin: auto; padding: 1.5rem 1rem 4rem; display: grid; gap: 1.25rem; }
 .admin-top, .admin-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; }
 .admin-top h1 { font-size: clamp(1.75rem, 5vw, 2.5rem); }
 .admin-controls input { width: auto; margin: 0; color-scheme: dark; }
-.admin-tabs { overflow-x: auto; display: flex; gap: 1.5rem; border-bottom: 1px solid var(--linha); }
-.admin-tabs button { padding: .75rem 0; color: var(--cinza); border-bottom: 3px solid transparent; cursor: pointer; }
-.admin-tabs button[aria-pressed="true"] { color: #fff; border-color: var(--ouro); }
+/* abas do painel: arrastáveis, sem barra de rolagem */
+.admin-tabs { min-width: 0; border-bottom: 1px solid var(--linha); }
+.admin-tabs-caixa { overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; cursor: grab; user-select: none; -webkit-user-select: none;
+  --some-e: 0px; --some-d: 0px; transition: --some-e .3s, --some-d .3s;
+  mask-image: linear-gradient(90deg, transparent, #000 var(--some-e), #000 calc(100% - var(--some-d)), transparent); }
+.admin-tabs-caixa::-webkit-scrollbar { display: none; }
+.admin-tabs-caixa.tem-antes { --some-e: 3.5rem; }
+.admin-tabs-caixa.tem-depois { --some-d: 3.5rem; }
+.admin-tabs-caixa.arrastando, .admin-tabs-caixa.arrastando button { cursor: grabbing; }
+.admin-tabs-trilho { position: relative; display: flex; gap: .25rem; width: max-content; transition: transform .5s cubic-bezier(.2,.9,.25,1.25); }
+.arrastando .admin-tabs-trilho { transition: none; }
+.admin-tabs button { flex: none; padding: .85rem .75rem; white-space: nowrap; color: var(--cinza); border-radius: 6px 6px 0 0; cursor: pointer; -webkit-tap-highlight-color: transparent;
+  transition: color .3s, background-color .3s, transform .35s cubic-bezier(.2,.9,.25,1.6); }
+.admin-tabs button:focus-visible { outline-offset: -3px; }
+.admin-tabs button[aria-pressed="true"] { color: #fff; background-color: rgb(201 162 74 / .1); }
+@media (hover: hover) { .admin-tabs button:hover { color: #fff; background-color: rgb(255 255 255 / .06); } .admin-tabs button[aria-pressed="true"]:hover { background-color: rgb(201 162 74 / .16); } }
+.admin-tabs-caixa:not(.arrastando) button:active { transform: scale(.94); }
+.admin-tabs-risco { position: absolute; bottom: 0; height: 3px; border-radius: 3px 3px 0 0; background: var(--ouro); box-shadow: 0 0 12px rgb(201 162 74 / .6); pointer-events: none; }
+.admin-conteudo { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; min-width: 0; animation: entrar-aba .45s cubic-bezier(.2,.8,.2,1); }
+@keyframes entrar-aba { from { opacity: 0; transform: translateX(calc(var(--lado, 1) * 24px)); } }
+@media (prefers-reduced-motion: reduce) { .admin-conteudo { animation: none; } }
+@property --some-e { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --some-d { syntax: "<length>"; inherits: false; initial-value: 0px; }
 .admin-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1px; background: var(--linha); border: 1px solid var(--linha); border-radius: 10px; overflow: hidden; }
 .admin-stats div { background: #101010; padding: 1rem; }
 .admin-stats small { display: block; }
@@ -129,7 +149,6 @@
 @media (prefers-reduced-motion: reduce) { .conteudo-aba { animation: none; } }
 @media (max-width: 40rem) { .navegacao { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1rem; border-bottom: 0; } .navegacao button { border-bottom: 1px solid var(--linha); } }
 
-.admin-tabs button { flex: none; transition: color .25s, border-color .25s; }
 img.foto { width: 4.5rem; height: 4.5rem; flex: none; border-radius: 50%; object-fit: cover; border: 1px solid var(--ouro); }
 .foto.vazia { width: 4.5rem; height: 4.5rem; flex: none; display: grid; place-items: center; border-radius: 50%; border: 1px dashed var(--ouro); color: var(--ouro); font: 1.5rem Marcellus, serif; }
 .cartao { display: grid; gap: .9rem; padding: 1rem; border: 1px solid var(--linha); border-radius: 8px; background: #101010; }

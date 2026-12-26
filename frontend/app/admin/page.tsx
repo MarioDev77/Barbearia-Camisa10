@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import AbasAdmin from "@/components/AbasAdmin";
 import { api } from "@/lib/api";
 import { reais } from "@/lib/agenda";
 import Notificacoes from "@/components/Notificacoes";
@@ -15,6 +16,10 @@ type Appointment = { id: string; name: string; phone: string | null; service: st
   end_time: string; status: string; total_price: string; paid_amount: string; confirmed_by_barber: boolean;
   payment_method: string | null; no_shows: number };
 type Overview = { demo: boolean; today: string; month: string; appointments: Appointment[] };
+
+const abas = [["agenda", "Agenda"], ["financeiro", "Financeiro"], ["lembretes", "Lembretes"], ["barbeiros", "Barbeiros"],
+  ["servicos", "Serviços e preços"], ["produtos", "Produtos"], ["barbearia", "Barbearia"], ["funcionamento", "Funcionamento"], ["bloqueios", "Bloqueios"]] as const;
+type Aba = typeof abas[number][0];
 
 const br = (date: string) => date.split("-").reverse().join("/");
 const situacao = (a: Appointment) => a.status === "cancelled" ? "Cancelado" : a.status === "completed" ? "Concluído" : a.status === "no_show" ? "Não compareceu"
@@ -36,7 +41,8 @@ function whatsapp(a: Appointment) {
 export default function Admin() {
   const [data, setData] = useState<Overview>();
   const [date, setDate] = useState("");
-  const [tab, setTab] = useState<"agenda" | "financeiro" | "barbeiros" | "servicos" | "produtos" | "barbearia" | "funcionamento" | "bloqueios" | "lembretes">("agenda");
+  const [tab, setTab] = useState<Aba>("agenda");
+  const [lado, setLado] = useState(1); // de que lado o conteúdo entra
   const [period, setPeriod] = useState<"day" | "week" | "month">("day");
   const [error, setError] = useState("");
   const [open, setOpen] = useState("");
@@ -78,6 +84,12 @@ export default function Admin() {
     document.addEventListener("visibilitychange", atualizar);
     return () => { clearInterval(timer); document.removeEventListener("visibilitychange", atualizar); };
   }, [locked]);
+
+  function trocar(nova: Aba) {
+    const posicao = (id: Aba) => abas.findIndex(([v]) => v === id);
+    setLado(posicao(nova) < posicao(tab) ? -1 : 1);
+    setTab(nova);
+  }
 
   async function run(action: () => Promise<unknown>) {
     setBusy(true); setError("");
@@ -133,17 +145,8 @@ export default function Admin() {
     <InstalarApp visivel={!!data} />
     {data && <>
       <Notificacoes />
-      <nav className="admin-tabs">
-        <button aria-pressed={tab === "agenda"} onClick={() => setTab("agenda")}>Agenda</button>
-        <button aria-pressed={tab === "financeiro"} onClick={() => setTab("financeiro")}>Financeiro</button>
-        <button aria-pressed={tab === "lembretes"} onClick={() => setTab("lembretes")}>Lembretes</button>
-        <button aria-pressed={tab === "barbeiros"} onClick={() => setTab("barbeiros")}>Barbeiros</button>
-        <button aria-pressed={tab === "servicos"} onClick={() => setTab("servicos")}>Serviços e preços</button>
-        <button aria-pressed={tab === "produtos"} onClick={() => setTab("produtos")}>Produtos</button>
-        <button aria-pressed={tab === "barbearia"} onClick={() => setTab("barbearia")}>Barbearia</button>
-        <button aria-pressed={tab === "funcionamento"} onClick={() => setTab("funcionamento")}>Funcionamento</button>
-        <button aria-pressed={tab === "bloqueios"} onClick={() => setTab("bloqueios")}>Bloqueios</button>
-      </nav>
+      <AbasAdmin abas={abas} ativa={tab} mudar={trocar} />
+      <div key={tab} className="admin-conteudo" style={{ "--lado": lado } as React.CSSProperties}>
       {tab === "lembretes" ? <Lembretes falhar={fail} /> : tab === "bloqueios" ? <Bloqueios falhar={fail} /> : tab !== "agenda" && tab !== "financeiro" ? <Ajustes key={tab} aba={tab} falhar={fail} /> : <>
       <div className="admin-controls">
         {tab === "agenda" ? <div className="flex gap-2">{([["day", "Dia"], ["week", "Semana"], ["month", "Mês"]] as const).map(([v, l]) =>
@@ -202,6 +205,7 @@ export default function Admin() {
           <li key={day}><span>{br(day)}</span><b>{reais(value)}</b></li>)}</ul></section>}
       </>}
       </>}
+      </div>
     </>}
   </main>;
 }
