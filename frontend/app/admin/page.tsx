@@ -7,7 +7,9 @@ import Notificacoes from "@/components/Notificacoes";
 import InstalarApp from "@/components/InstalarApp";
 import Ajustes from "@/components/Ajustes";
 import Remarcar from "@/components/Remarcar";
-import Caixa, { formas } from "@/components/Caixa";
+import Caixa from "@/components/Caixa";
+import Avulsos from "@/components/Avulsos";
+import { formas } from "@/lib/lancamentos";
 import Lembretes from "@/components/Lembretes";
 import Bloqueios from "@/components/Bloqueios";
 import NovoAgendamento from "@/components/NovoAgendamento";
@@ -17,7 +19,7 @@ type Appointment = { id: string; name: string; phone: string | null; service: st
   payment_method: string | null; no_shows: number };
 type Overview = { demo: boolean; today: string; month: string; appointments: Appointment[] };
 
-const abas = [["agenda", "Agenda"], ["financeiro", "Financeiro"], ["lembretes", "Lembretes"], ["barbeiros", "Barbeiros"],
+const abas = [["agenda", "Agenda"], ["avulsos", "Vendas e avulsos"], ["financeiro", "Financeiro"], ["lembretes", "Lembretes"], ["barbeiros", "Barbeiros"],
   ["servicos", "Serviços e preços"], ["produtos", "Produtos"], ["barbearia", "Barbearia"], ["funcionamento", "Funcionamento"], ["bloqueios", "Bloqueios"]] as const;
 type Aba = typeof abas[number][0];
 
@@ -120,14 +122,9 @@ export default function Admin() {
 
   const monthRows = all.filter(a => a.date.startsWith(month));
   const done = monthRows.filter(a => a.status === "completed");
-  const received = soma(monthRows, "paid_amount");
   const byService = Object.entries(done.reduce<Record<string, number>>((t, a) => {
     t[a.service] = (t[a.service] || 0) + Number(a.paid_amount); return t;
   }, {})).sort((a, b) => b[1] - a[1]);
-  const byDay = Object.entries(done.reduce<Record<string, number>>((t, a) => {
-    t[a.date] = (t[a.date] || 0) + Number(a.paid_amount); return t;
-  }, {})).sort().reverse();
-
   const stats = (items: [string, string][]) => <div className="admin-stats">
     {items.map(([label, value]) => <div key={label}><small>{label}</small><strong>{value}</strong></div>)}
   </div>;
@@ -147,16 +144,16 @@ export default function Admin() {
       <Notificacoes />
       <AbasAdmin abas={abas} ativa={tab} mudar={trocar} />
       <div key={tab} className="admin-conteudo" style={{ "--lado": lado } as React.CSSProperties}>
-      {tab === "lembretes" ? <Lembretes falhar={fail} /> : tab === "bloqueios" ? <Bloqueios falhar={fail} /> : tab !== "agenda" && tab !== "financeiro" ? <Ajustes key={tab} aba={tab} falhar={fail} /> : <>
+      {tab === "lembretes" ? <Lembretes falhar={fail} /> : tab === "bloqueios" ? <Bloqueios falhar={fail} /> : tab !== "agenda" && tab !== "financeiro" && tab !== "avulsos" ? <Ajustes key={tab} aba={tab} falhar={fail} /> : <>
       <div className="admin-controls">
         {tab === "agenda" ? <div className="flex gap-2">{([["day", "Dia"], ["week", "Semana"], ["month", "Mês"]] as const).map(([v, l]) =>
-          <button key={v} className="opcao" aria-pressed={period === v} onClick={() => setPeriod(v)}>{l}</button>)}</div> : <b>Resumo do mês</b>}
+          <button key={v} className="opcao" aria-pressed={period === v} onClick={() => setPeriod(v)}>{l}</button>)}</div> : <b>{tab === "avulsos" ? "Lançamentos do mês" : "Resumo do mês"}</b>}
         {tab === "agenda"
           ? <input aria-label="Data da agenda" type="date" value={date} onChange={e => { if (e.target.value) setDate(e.target.value); }} />
           : <input aria-label="Mês" type="month" value={month} onChange={e => { if (e.target.value) setDate(e.target.value + "-01"); }} />}
       </div>
       {tab === "agenda" && <NovoAgendamento data={date} salvo={() => setReload(n => n + 1)} falhar={fail} />}
-      {!loaded ? <p>Carregando...</p> : tab === "agenda" ? <>
+      {tab === "avulsos" ? <Avulsos mes={month} hoje={data.today} falhar={fail} /> : !loaded ? <p>Carregando...</p> : tab === "agenda" ? <>
         {stats([["Previsto", reais(soma(rows.filter(a => !["cancelled", "no_show"].includes(a.status)), "total_price"))],
           ["Atendimentos", String(rows.filter(a => !["cancelled", "no_show"].includes(a.status)).length)],
           ["Concluídos", String(rows.filter(a => a.status === "completed").length)]])}
@@ -191,18 +188,13 @@ export default function Admin() {
           </div>}
         </li>)}</ul>}
       </> : <>
-        {stats([["Recebido", reais(received)],
-          ["A receber", reais(soma(monthRows.filter(a => a.status === "confirmed"), "total_price"))],
-          ["Ticket médio", reais(done.length ? soma(done, "paid_amount") / done.length : 0)],
-          ["Cancelado", reais(soma(monthRows.filter(a => a.status === "cancelled"), "total_price"))]])}
-        <Caixa mes={month} hoje={data.today} atendimentos={done} falhar={fail} />
-        {!done.length && <p>O financeiro é preenchido quando você conclui um atendimento na agenda.</p>}
-        {!!byService.length && <section><h2>Por serviço</h2>{byService.map(([name, value]) => <div key={name} className="mb-3">
+        <Caixa mes={month} hoje={data.today} atendimentos={done} falhar={fail}
+          aReceber={soma(monthRows.filter(a => a.status === "confirmed"), "total_price")}
+          cancelado={soma(monthRows.filter(a => a.status === "cancelled"), "total_price")} />
+        {!!byService.length && <section><h2>Agendados por serviço</h2>{byService.map(([name, value]) => <div key={name} className="mb-3">
           <div className="flex justify-between"><span>{name}</span><b>{reais(value)}</b></div>
           <div className="barra" style={{ width: (byService[0][1] ? value / byService[0][1] * 100 : 0) + "%" }} />
         </div>)}</section>}
-        {!!byDay.length && <section><h2>Por dia</h2><ul className="lista">{byDay.map(([day, value]) =>
-          <li key={day}><span>{br(day)}</span><b>{reais(value)}</b></li>)}</ul></section>}
       </>}
       </>}
       </div>

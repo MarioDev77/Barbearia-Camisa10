@@ -222,7 +222,7 @@ admin.get("/entries", async (req, res) => {
 });
 admin.post("/entries", async (req, res) => {
   const { date, kind, description, amount, payment_method } = req.body ?? {};
-  if (!validDate(date) || !["venda", "despesa"].includes(kind) || !text(description, 2, 120) ||
+  if (!validDate(date) || !["corte", "venda", "despesa"].includes(kind) || !text(description, 2, 120) ||
       typeof amount !== "number" || !(amount >= 0.01 && amount <= 100000) || !methods.includes(payment_method)) return void res.status(400).json(invalid);
   await pool.query("insert into entries(entry_date,kind,description,amount,payment_method) values ($1,$2,$3,$4,$5)", [date, kind, description.trim(), amount, payment_method]);
   res.status(201).json({ saved: true });

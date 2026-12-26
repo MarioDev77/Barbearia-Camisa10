@@ -54,6 +54,8 @@ test("bloqueio e agendamento pelo painel", async () => {
     assert.equal(saved.amount, 20);
     await call("/admin/entries/" + saved.id, {});
     assert.equal((await call("/admin/entries?month=" + date.slice(0, 7))).data.length, 0);
+    assert.equal((await call("/admin/entries", { ...entry, kind: "corte" })).status, 201);
+    assert.equal((await call("/admin/entries?month=" + date.slice(0, 7))).data[0].kind, "corte");
     const auto = (await call("/appointments", { serviceId, barberId, date: next, time: "16:00", name: "Auto", phone: "+55 (75) 98888-7777" })).data;
     assert.equal((await call("/appointments/lookup", { ids: [auto.id] })).data[0].confirmed_by_barber, true);
     assert.equal((await call(`/admin/appointments/${auto.id}/status`, { status: "no_show", paidAmount: 0 })).status, 409);
