@@ -5,5 +5,6 @@ create role camisa10_app login password 'TROQUE-POR-UMA-SENHA-FORTE';
 revoke create on schema public from public;
 grant usage on schema public to camisa10_app;
 grant select on blocked_times, booking_settings to camisa10_app;
+grant insert, delete on blocked_times to camisa10_app;
 grant select, insert, update on business_hours, clients, services, barbers, appointments, products to camisa10_app;
 grant select, update on shop_settings to camisa10_app;

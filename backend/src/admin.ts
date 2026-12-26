@@ -1,6 +1,8 @@
 import { Router } from "express";
-import { pool } from "./database.js";
-import { validId } from "./validation.js";
+import { randomUUID } from "node:crypto";
+import { pool, phones } from "./database.js";
+import { bookingInput, validDate, validId } from "./validation.js";
+import { notifyAppointment } from "./push.js";
 
 export const admin = Router();
 
@@ -140,4 +142,52 @@ admin.post("/hours", async (req, res) => {
     on conflict (weekday) do update set opening_time=excluded.opening_time, closing_time=excluded.closing_time,
       break_start=excluded.break_start, break_end=excluded.break_end, is_open=excluded.is_open`, [JSON.stringify(days)]);
   res.json({ saved: true });
+});
+
+// Bloqueios valem para a barbearia inteira. Sem horários, bloqueia o dia todo.
+export function blockInput(body: any) {
+  const start = body?.start || null, end = body?.end || null, reason = body?.reason ?? "";
+  if (!validDate(body?.date) || typeof reason !== "string" ||
+      !((start === null && end === null) || (time(start) && time(end) && start < end))) return null;
+  return [body.date, start ?? "00:00", end ?? "24:00", reason.trim().slice(0, 120)];
+}
+admin.get("/blocks", async (_req, res) => res.json((await pool.query(
+  "select id, blocked_date::text as date, to_char(start_time,'HH24:MI') as start, to_char(end_time,'HH24:MI') as end, reason from blocked_times where blocked_date >= (now() at time zone 'America/Sao_Paulo')::date order by blocked_date, start_time")).rows));
+admin.post("/blocks", async (req, res) => {
+  const values = blockInput(req.body);
+  if (!values) return void res.status(400).json(invalid);
+  await pool.query("insert into blocked_times(blocked_date,start_time,end_time,reason) values ($1,$2,$3,$4)", values);
+  // o bloqueio não cancela nada sozinho: o painel avisa quantos já estavam marcados
+  const { rows } = await pool.query("select count(*)::int as total from appointments where status='confirmed' and appointment_date=$1::date and start_time < $3::time and end_time > $2::time", values.slice(0, 3));
+  res.status(201).json({ saved: true, conflicts: rows[0].total });
+});
+admin.post("/blocks/:id", async (req, res) => {
+  if (!validId(req.params.id)) return void res.status(400).json(invalid);
+  await pool.query("delete from blocked_times where id=$1", [req.params.id]);
+  res.json({ removed: true });
+});
+
+// Agendamento feito pelo barbeiro (balcão ou WhatsApp): aceita qualquer horário livre, sem limite por celular.
+admin.post("/appointments", async (req, res) => {
+  const typed = typeof req.body?.phone === "string" ? req.body.phone.replace(/\D/g, "") : "";
+  // o telefone é opcional aqui; o número de enchimento só serve para passar na validação
+  const input = bookingInput({ ...req.body, phone: typed || "0000000000" });
+  if (!input || !validId(req.body?.barberId)) return void res.status(400).json(invalid);
+  try {
+    const { rows } = await pool.query(`with s as (select id, price, duration_minutes from services where id=$1 and active),
+      b as (select name from barbers where id=$2 and active),
+      c as (insert into clients(name,phone,phone_hash) values ($3,$4,$5)
+        on conflict (phone_hash) do update set phone_hash=excluded.phone_hash returning id)
+      insert into appointments(client_id,service_id,appointment_date,start_time,end_time,total_price,barber_name,client_name,whatsapp_confirmed_at)
+      select c.id, s.id, $6::date, $7::time, $7::time + make_interval(mins => s.duration_minutes), s.price, b.name, $3, now() from s, b, c
+      returning id`,
+      [input.serviceId, req.body.barberId, input.name, phones.encrypt(typed), phones.hash(typed || randomUUID()), input.date, input.time]);
+    if (!rows.length) return void res.status(409).json({ error: "Serviço ou barbeiro inativo." });
+    res.status(201).json({ saved: true });
+    void notifyAppointment("novo", rows[0].id);
+  } catch (error) {
+    const code = (error as { code?: string }).code;
+    if (code !== "P0001" && code !== "23514") throw error;
+    res.status(409).json({ error: "Esse horário já está ocupado ou passa da meia-noite." });
+  }
 });

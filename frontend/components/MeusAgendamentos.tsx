@@ -47,7 +47,7 @@ export default function MeusAgendamentos() {
       <ul className="lista">{itens?.map(i => <li key={i.id}>
         {quando(i)}
         <span className="text-right"><b>{situacao(i)}</b>
-          {i.status === "confirmed" && <button className="block ml-auto underline cursor-pointer" onClick={() => cancelar(i.id)}>Cancelar horário</button>}</span>
+          {i.status === "confirmed" && <button className="block ml-auto underline cursor-pointer" onClick={() => { if (confirm(`Cancelar o horário de ${diaDaSemana(i.date)} às ${i.time.slice(0, 5)}?`)) cancelar(i.id); }}>Cancelar horário</button>}</span>
       </li>)}</ul>
   </div>;
 }

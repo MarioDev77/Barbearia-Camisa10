@@ -141,3 +141,6 @@ input[type="time"] { color-scheme: dark; }
 .foto-item.vazia { display: grid; place-items: center; border-style: dashed; color: var(--cinza); font-size: .7rem; }
 textarea { display: block; width: 100%; margin-top: .25rem; padding: .8rem; background: #000; border: 1px solid #555; border-radius: 3px; }
 textarea:focus { border-color: var(--ouro); }
+
+select { display: block; width: 100%; margin-top: .25rem; padding: .8rem; background: #000; color: inherit; border: 1px solid #555; border-radius: 3px; }
+select:focus { border-color: var(--ouro); }

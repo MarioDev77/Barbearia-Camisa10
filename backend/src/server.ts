@@ -182,7 +182,7 @@ app.post("/admin/appointments/:id/status", async (req, res) => {
     return;
   }
   // aberto -> concluído ou cancelado; concluído -> só corrige o valor; cancelado não volta
-  const result = await pool.query("update appointments set status=$2, paid_amount=$3 where id=$1 and (status='confirmed' or (status='completed' and $2='completed')) returning id", [req.params.id, status, paidAmount]);
+  const result = await pool.query("update appointments set status=$2, paid_amount=$3 where id=$1 and (status='confirmed' or (status='completed' and $2='completed')) and ($2<>'completed' or appointment_date <= (now() at time zone 'America/Sao_Paulo')::date) returning id", [req.params.id, status, paidAmount]);
   if (!result.rows.length) { res.status(409).json({ error: "Este agendamento não permite essa mudança." }); return; }
   res.json({ updated: true });
 });

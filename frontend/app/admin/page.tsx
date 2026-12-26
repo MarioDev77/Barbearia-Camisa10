@@ -5,6 +5,8 @@ import { reais } from "@/lib/agenda";
 import Notificacoes from "@/components/Notificacoes";
 import InstalarApp from "@/components/InstalarApp";
 import Ajustes from "@/components/Ajustes";
+import Bloqueios from "@/components/Bloqueios";
+import NovoAgendamento from "@/components/NovoAgendamento";
 
 type Appointment = { id: string; name: string; phone: string | null; service: string; barber_name: string; date: string; time: string;
   end_time: string; status: string; total_price: string; paid_amount: string; confirmed_by_barber: boolean };
@@ -27,7 +29,7 @@ function whatsapp(a: Appointment) {
 export default function Admin() {
   const [data, setData] = useState<Overview>();
   const [date, setDate] = useState("");
-  const [tab, setTab] = useState<"agenda" | "financeiro" | "barbeiros" | "servicos" | "produtos" | "barbearia" | "funcionamento">("agenda");
+  const [tab, setTab] = useState<"agenda" | "financeiro" | "barbeiros" | "servicos" | "produtos" | "barbearia" | "funcionamento" | "bloqueios">("agenda");
   const [period, setPeriod] = useState<"day" | "week" | "month">("day");
   const [error, setError] = useState("");
   const [open, setOpen] = useState("");
@@ -122,8 +124,9 @@ export default function Admin() {
         <button aria-pressed={tab === "produtos"} onClick={() => setTab("produtos")}>Produtos</button>
         <button aria-pressed={tab === "barbearia"} onClick={() => setTab("barbearia")}>Barbearia</button>
         <button aria-pressed={tab === "funcionamento"} onClick={() => setTab("funcionamento")}>Funcionamento</button>
+        <button aria-pressed={tab === "bloqueios"} onClick={() => setTab("bloqueios")}>Bloqueios</button>
       </nav>
-      {tab !== "agenda" && tab !== "financeiro" ? <Ajustes key={tab} aba={tab} falhar={fail} /> : <>
+      {tab === "bloqueios" ? <Bloqueios falhar={fail} /> : tab !== "agenda" && tab !== "financeiro" ? <Ajustes key={tab} aba={tab} falhar={fail} /> : <>
       <div className="admin-controls">
         {tab === "agenda" ? <div className="flex gap-2">{([["day", "Dia"], ["week", "Semana"], ["month", "Mês"]] as const).map(([v, l]) =>
           <button key={v} className="opcao" aria-pressed={period === v} onClick={() => setPeriod(v)}>{l}</button>)}</div> : <b>Resumo do mês</b>}
@@ -131,6 +134,7 @@ export default function Admin() {
           ? <input aria-label="Data da agenda" type="date" value={date} onChange={e => { if (e.target.value) setDate(e.target.value); }} />
           : <input aria-label="Mês" type="month" value={month} onChange={e => { if (e.target.value) setDate(e.target.value + "-01"); }} />}
       </div>
+      {tab === "agenda" && <NovoAgendamento data={date} salvo={() => setReload(n => n + 1)} falhar={fail} />}
       {!loaded ? <p>Carregando...</p> : tab === "agenda" ? <>
         {stats([["Previsto", reais(soma(rows.filter(a => a.status !== "cancelled"), "total_price"))],
           ["Atendimentos", String(rows.filter(a => a.status !== "cancelled").length)],
@@ -151,13 +155,13 @@ export default function Admin() {
             </a>}
           </div>
           {open === a.id && <div className="detalhe">
-            <p>Barbeiro: {a.barber_name || "Arthur Mendes"}. {br(a.date)}, das {a.time.slice(0, 5)} às {a.end_time.slice(0, 5)}. Telefone: {a.phone ?? "indisponível (confira a PHONE_KEY)"}</p>
+            <p>Barbeiro: {a.barber_name || "Arthur Mendes"}. {br(a.date)}, das {a.time.slice(0, 5)} às {a.end_time.slice(0, 5)}. Telefone: {a.phone === null ? "indisponível (confira a PHONE_KEY)" : a.phone || "não informado"}</p>
             {a.status !== "cancelled" && <label>Valor recebido (R$)<input type="number" min="0" step="0.01" value={paid} onChange={e => setPaid(e.target.value)} /></label>}
             <div className="flex flex-wrap gap-2">
               {a.status === "confirmed" && !a.confirmed_by_barber && <button className="btn" disabled={busy}
                 onClick={() => run(() => api("admin/appointments/" + a.id + "/confirm", {}))}>Marcar como confirmado</button>}
-              {a.status !== "cancelled" && <button className="btn vazado" disabled={busy || paid === "" || Number(paid) < 0} onClick={() => update(a, "completed")}>Concluir e registrar valor</button>}
-              {a.status === "confirmed" && <button className="btn vazado" disabled={busy} onClick={() => update(a, "cancelled")}>Cancelar horário</button>}
+              {a.status !== "cancelled" && <button className="btn vazado" disabled={busy || paid === "" || Number(paid) < 0 || a.date > data.today} onClick={() => update(a, "completed")}>Concluir e registrar valor</button>}
+              {a.status === "confirmed" && <button className="btn vazado" disabled={busy} onClick={() => { if (confirm(`Cancelar o horário de ${a.name}, ${br(a.date)} às ${a.time.slice(0, 5)}?`)) update(a, "cancelled"); }}>Cancelar horário</button>}
             </div>
           </div>}
         </li>)}</ul>}
