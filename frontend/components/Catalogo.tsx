@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import Cookies, { BotaoCookies } from "./Cookies";
 import Agendamento from "./Agendamento";
 import MeusAgendamentos, { salvarCodigo } from "./MeusAgendamentos";
 import FotoBarbeiro from "./FotoBarbeiro";
@@ -130,7 +131,9 @@ export default function Catalogo() {
     </main>
     <footer className="pagina rodape">
       <a href="/privacidade">Privacidade</a><a href="/termos">Termos, cancelamento e reembolso</a><a href="/cookies">Cookies</a>
+      <BotaoCookies />
       {[loja.razaoSocial, loja.cnpj && "CNPJ " + loja.cnpj, loja.email].filter(Boolean).map(t => <span key={String(t)}>{t}</span>)}
     </footer>
+    <Cookies />
   </>;
 }

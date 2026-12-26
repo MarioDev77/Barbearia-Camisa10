@@ -172,3 +172,10 @@ select:focus { border-color: var(--ouro); }
 .documento h2 { margin: 1.75rem 0 .5rem; font-size: 1.25rem; }
 .pular { position: absolute; left: -999px; } .pular:focus { left: 1rem; top: 1rem; z-index: 20; background: #fff; color: #000; padding: .5rem 1rem; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+.cookies-banner { position: fixed; inset: auto 0 0; z-index: 30; display: grid; gap: .75rem; padding: 1rem 1.25rem calc(1rem + env(safe-area-inset-bottom, 0px)); background: #101010; border-top: 1px solid var(--ouro); max-height: 60vh; overflow: auto; }
+.cookies-banner p { max-width: 60rem; }
+.cookies-espaco { height: 16rem; }
+.cookies-botoes { display: flex; flex-wrap: wrap; gap: .5rem; }
+.cookies-central { margin: auto; width: min(32rem, calc(100% - 2rem)); max-height: 90vh; padding: 1.25rem; background: #101010; color: #fff; border: 1px solid var(--ouro); border-radius: 8px; }
+.cookies-central[open] { display: grid; gap: 1rem; }
+.cookies-central::backdrop { background: rgb(0 0 0 / .75); }
