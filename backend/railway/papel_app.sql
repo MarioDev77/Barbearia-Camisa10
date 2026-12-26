@@ -9,3 +9,5 @@ grant insert, delete on blocked_times to camisa10_app;
 grant update on booking_settings to camisa10_app;
 grant select, insert, update on business_hours, clients, services, barbers, appointments, products to camisa10_app;
 grant select, update on shop_settings to camisa10_app;
+grant select, insert, delete on entries to camisa10_app;
+grant select, insert, update, delete on push_subscriptions to camisa10_app;
