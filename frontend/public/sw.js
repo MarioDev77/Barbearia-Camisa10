@@ -7,8 +7,7 @@ self.addEventListener("push", event => {
   event.waitUntil(self.registration.showNotification(data.title || "Camisa 10", {
     body: data.body, icon: "/icon-192.png", data,
     tag: data.id ? data.kind + data.id : undefined,
-    requireInteraction: true, vibrate: [200, 100, 200],
-    actions: data.kind === "novo" || data.kind === "remarcado" ? [{ action: "confirmar", title: "Confirmar" }] : []
+    requireInteraction: true, vibrate: [200, 100, 200]
   }));
 });
 
@@ -23,20 +22,8 @@ async function abrir(data) {
   return self.clients.openWindow(url.href);
 }
 
-async function confirmar(data) {
-  try {
-    const response = await fetch(`/api/admin/appointments/${data.id}/confirm`, {
-      method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: "{}"
-    });
-    if (!response.ok) return abrir(data);
-    return self.registration.showNotification("Horário confirmado", { body: data.body, icon: "/icon-192.png" });
-  } catch {
-    return abrir(data);
-  }
-}
-
 self.addEventListener("notificationclick", event => {
   event.notification.close();
   const data = event.notification.data || {};
-  event.waitUntil(event.action === "confirmar" ? confirmar(data) : abrir(data));
+  event.waitUntil(abrir(data));
 });

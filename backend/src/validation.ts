@@ -12,7 +12,8 @@ export function bookingInput(value: unknown) {
   if (!value || typeof value !== "object") return null;
   const data = value as Record<string, unknown>;
   const name = typeof data.name === "string" ? data.name.trim() : "";
-  const phone = typeof data.phone === "string" ? data.phone.replace(/\D/g, "") : "";
+  let phone = typeof data.phone === "string" ? data.phone.replace(/\D/g, "") : "";
+  if ((phone.length === 12 || phone.length === 13) && phone.startsWith("55")) phone = phone.slice(2);
   if (name.length < 2 || name.length > 120 || !/^\d{10,11}$/.test(phone) ||
       !validId(data.serviceId) || !validDate(data.date) ||
       typeof data.time !== "string" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(data.time)) return null;

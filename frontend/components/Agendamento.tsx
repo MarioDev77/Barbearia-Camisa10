@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import Calendario from "./Calendario";
 import FotoBarbeiro from "./FotoBarbeiro";
 import { salvarCodigo } from "./MeusAgendamentos";
+import { mascararTelefone, telefoneValido } from "@/lib/telefone";
 import { loja } from "@/lib/config";
 import { chave, reais, diaDaSemana } from "@/lib/agenda";
 import { api, type Service, type Hours, type Booking, type Barber } from "@/lib/api";
@@ -30,18 +31,13 @@ export default function Agendamento({ services, hours, barbers, telefone }: { se
   const [booking, setBooking] = useState<Booking>();
   const [erro, setErro] = useState("");
   const [busy, setBusy] = useState(false);
-  const [confirmado, setConfirmado] = useState(false);
+  const [saiuDoFone, setSaiuDoFone] = useState(false);
   const painel = useRef<HTMLDivElement>(null);
 
   // mostra o resultado na tela e acompanha a confirmação do barbeiro
   useEffect(() => {
     if (!booking) return;
     painel.current?.scrollIntoView({ block: "center" });
-    const timer = setInterval(() => {
-      api<{ confirmed_by_barber: boolean; status: string }[]>("appointments/lookup", { ids: [booking.id] })
-        .then(([a]) => setConfirmado(!!a?.confirmed_by_barber && a.status === "confirmed")).catch(() => {});
-    }, 10000);
-    return () => clearInterval(timer);
   }, [booking]);
 
   useEffect(() => {
@@ -77,14 +73,12 @@ export default function Agendamento({ services, hours, barbers, telefone }: { se
 
   function reiniciar() {
     setServico(undefined); setBarbeiro(barbers.length === 1 ? barbers[0] : undefined); setDia(undefined); setInicio(""); setNome(""); setFone("");
-    setRevisar(false); setBooking(undefined); setErro(""); setConfirmado(false);
+    setRevisar(false); setBooking(undefined); setErro(""); setSaiuDoFone(false);
   }
 
   if (booking) return <div className="painel" role="status" ref={painel}>
-    <h3>{confirmado ? "Corte confirmado!" : "Corte agendado com sucesso!"}</h3>
-    <p className="aviso">{confirmado
-      ? `Corte confirmado para ${diaDaSemana(booking.appointment_date)}, às ${booking.start_time.slice(0, 5)}.`
-      : "Aguardando a confirmação do barbeiro."}</p>
+    <h3>Corte confirmado!</h3>
+    <p className="aviso">Seu horário está garantido para {diaDaSemana(booking.appointment_date)}, às {booking.start_time.slice(0, 5)}.</p>
     <p>{loja.nome} · {booking.service_name}</p>
     <p>Barbeiro: <strong>{barbeiro?.name}</strong></p>
     <p>{diaDaSemana(booking.appointment_date)} às {booking.start_time.slice(0,5)}</p>
@@ -139,8 +133,9 @@ export default function Agendamento({ services, hours, barbers, telefone }: { se
     </fieldset>}
     {inicio && <fieldset className="space-y-3"><legend>5. Seus dados</legend>
       <label className="block">Nome<input value={nome} onChange={e => setNome(e.target.value)} autoComplete="name" maxLength={120} /></label>
-      <label className="block">Telefone com DDD<input value={fone} onChange={e => setFone(e.target.value)} type="tel" autoComplete="tel" /></label>
-      <button className="btn w-full" disabled={nome.trim().length < 2 || !/^\d{10,11}$/.test(fone.replace(/\D/g,""))}
+      <label className="block">Telefone com DDD<input value={fone} onChange={e => setFone(mascararTelefone(e.target.value))} onBlur={() => setSaiuDoFone(true)} type="tel" inputMode="tel" autoComplete="tel" placeholder="(75) 99999-9999" /></label>
+      {saiuDoFone && fone && !telefoneValido(fone) && <p role="alert" className="aviso">Confira o DDD e o número do telefone.</p>}
+      <button className="btn w-full" disabled={nome.trim().length < 2 || !telefoneValido(fone)}
         onClick={() => setRevisar(true)}>Revisar agendamento</button>
     </fieldset>}
   </div>;

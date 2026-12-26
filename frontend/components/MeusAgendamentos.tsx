@@ -36,7 +36,7 @@ export default function MeusAgendamentos() {
   }
 
   const situacao = (i: Item) => i.status === "cancelled" ? "Cancelado" : i.status === "completed" ? "Concluído"
-    : i.confirmed_by_barber ? "Confirmado pelo barbeiro" : "Agendado";
+    : i.confirmed_by_barber ? "Confirmado" : "Agendado";
 
   const quando = (i: { date: string; time: string; service: string; total_price: string }) =>
     <span>{diaDaSemana(i.date)} às {i.time.slice(0,5)}<small className="block">{i.service}, {reais(Number(i.total_price))}</small></span>;

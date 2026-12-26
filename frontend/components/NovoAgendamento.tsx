@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { mascararTelefone } from "@/lib/telefone";
 import { api, type Barber, type Service } from "@/lib/api";
 
 type Props = { data: string; salvo: () => void; falhar: (e: unknown) => void };
@@ -31,7 +32,7 @@ export default function NovoAgendamento({ data, salvo, falhar }: Props) {
   if (!opcoes) return <button className="btn mb-4" onClick={abrir}>Novo agendamento</button>;
   return <form className="cartao mb-4" onSubmit={salvar}>
     <label>Cliente<input required minLength={2} maxLength={120} value={f.name} onChange={e => mudar({ name: e.target.value })} /></label>
-    <label>Telefone com DDD (opcional)<input type="tel" pattern="\D*(\d\D*){10,11}" title="DDD e número" value={f.phone} onChange={e => mudar({ phone: e.target.value })} /></label>
+    <label>Telefone com DDD (opcional)<input type="tel" pattern="\D*(\d\D*){10,11}" title="DDD e número" value={f.phone} placeholder="(75) 99999-9999" onChange={e => mudar({ phone: mascararTelefone(e.target.value) })} /></label>
     <label>Serviço<select required value={f.serviceId} onChange={e => mudar({ serviceId: e.target.value })}>
       <option value="">Escolha</option>{opcoes.services.map(s => <option key={s.id} value={s.id}>{s.name} ({s.duration_minutes} min)</option>)}</select></label>
     <label>Barbeiro<select required value={f.barberId} onChange={e => mudar({ barberId: e.target.value })}>

@@ -68,6 +68,15 @@ export default function Admin() {
     return () => { active = false; };
   }, [month, reload]);
 
+  // mostra novos horários sem recarregar: a cada 30s e ao voltar para o app
+  useEffect(() => {
+    if (locked) return;
+    const atualizar = () => { if (!document.hidden) setReload(n => n + 1); };
+    const timer = setInterval(atualizar, 30000);
+    document.addEventListener("visibilitychange", atualizar);
+    return () => { clearInterval(timer); document.removeEventListener("visibilitychange", atualizar); };
+  }, [locked]);
+
   async function run(action: () => Promise<unknown>) {
     setBusy(true); setError("");
     try { await action(); setReload(n => n + 1); }
@@ -144,7 +153,7 @@ export default function Admin() {
       {!loaded ? <p>Carregando...</p> : tab === "agenda" ? <>
         {stats([["Previsto", reais(soma(rows.filter(a => a.status !== "cancelled"), "total_price"))],
           ["Atendimentos", String(rows.filter(a => a.status !== "cancelled").length)],
-          ["A confirmar", String(rows.filter(a => situacao(a) === "A confirmar").length)]])}
+          ["Concluídos", String(rows.filter(a => a.status === "completed").length)]])}
         {!rows.length && <p>Nenhum agendamento neste período.</p>}
         {!!rows.length && <ul className="agenda">{rows.map(a => <li key={a.id}>
           <div className="agenda-linha">
@@ -165,8 +174,6 @@ export default function Admin() {
             {a.status !== "cancelled" && <label>Valor recebido (R$)<input type="number" min="0" step="0.01" value={paid} onChange={e => setPaid(e.target.value)} /></label>}
             {a.status !== "cancelled" && <label>Forma de pagamento<select value={method} onChange={e => setMethod(e.target.value)}>{Object.entries(formas).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>}
             <div className="flex flex-wrap gap-2">
-              {a.status === "confirmed" && !a.confirmed_by_barber && <button className="btn" disabled={busy}
-                onClick={() => run(() => api("admin/appointments/" + a.id + "/confirm", {}))}>Marcar como confirmado</button>}
               {a.status !== "cancelled" && <button className="btn vazado" disabled={busy || paid === "" || Number(paid) < 0 || a.date > data.today} onClick={() => update(a, "completed")}>Concluir e registrar valor</button>}
               {a.status === "confirmed" && <button className="btn vazado" disabled={busy} onClick={() => { if (confirm(`Cancelar o horário de ${a.name}, ${br(a.date)} às ${a.time.slice(0, 5)}?`)) update(a, "cancelled"); }}>Cancelar horário</button>}
               {a.status === "confirmed" && <Remarcar id={a.id} salvo={() => { setOpen(""); setReload(n => n + 1); }} />}

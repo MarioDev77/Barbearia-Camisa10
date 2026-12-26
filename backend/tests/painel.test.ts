@@ -54,5 +54,7 @@ test("bloqueio e agendamento pelo painel", async () => {
     assert.equal(saved.amount, 20);
     await call("/admin/entries/" + saved.id, {});
     assert.equal((await call("/admin/entries?month=" + date.slice(0, 7))).data.length, 0);
+    const auto = (await call("/appointments", { serviceId, barberId, date: next, time: "16:00", name: "Auto", phone: "+55 (75) 98888-7777" })).data;
+    assert.equal((await call("/appointments/lookup", { ids: [auto.id] })).data[0].confirmed_by_barber, true);
   } finally { server.kill(); rmSync(dir, { recursive: true, force: true }); }
 });
