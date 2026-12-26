@@ -6,11 +6,13 @@ import Notificacoes from "@/components/Notificacoes";
 import InstalarApp from "@/components/InstalarApp";
 import Ajustes from "@/components/Ajustes";
 import Remarcar from "@/components/Remarcar";
+import Caixa, { formas } from "@/components/Caixa";
 import Bloqueios from "@/components/Bloqueios";
 import NovoAgendamento from "@/components/NovoAgendamento";
 
 type Appointment = { id: string; name: string; phone: string | null; service: string; barber_name: string; date: string; time: string;
-  end_time: string; status: string; total_price: string; paid_amount: string; confirmed_by_barber: boolean };
+  end_time: string; status: string; total_price: string; paid_amount: string; confirmed_by_barber: boolean;
+  payment_method: string | null };
 type Overview = { demo: boolean; today: string; month: string; appointments: Appointment[] };
 
 const br = (date: string) => date.split("-").reverse().join("/");
@@ -23,7 +25,9 @@ function dayOffset(date: string, offset: number) {
   return d.toISOString().slice(0, 10);
 }
 function whatsapp(a: Appointment) {
-  const texto = `Olá, ${a.name}! Aqui é da Barbearia Camisa 10. Podemos confirmar seu horário de ${a.service} em ${br(a.date)} às ${a.time.slice(0, 5)}?`;
+  const quando = `${a.service} em ${br(a.date)} às ${a.time.slice(0, 5)}`;
+  const texto = `Olá, ${a.name}! Aqui é da Barbearia Camisa 10. ` + (a.status !== "confirmed" ? "Tudo bem?"
+    : a.confirmed_by_barber ? `Passando para lembrar do seu horário de ${quando}. Até lá!` : `Podemos confirmar seu horário de ${quando}?`);
   return `https://wa.me/55${a.phone}?text=${encodeURIComponent(texto)}`;
 }
 
@@ -35,6 +39,7 @@ export default function Admin() {
   const [error, setError] = useState("");
   const [open, setOpen] = useState("");
   const [paid, setPaid] = useState("0");
+  const [method, setMethod] = useState("pix");
   const [busy, setBusy] = useState(false);
   const [password, setPassword] = useState("");
   const [locked, setLocked] = useState(false);
@@ -78,7 +83,7 @@ export default function Admin() {
     catch (e) { fail(e); }
   }
   const update = (a: Appointment, status: string) => run(async () => {
-    await api("admin/appointments/" + a.id + "/status", { status, paidAmount: status === "completed" ? Number(paid) : Number(a.paid_amount) });
+    await api("admin/appointments/" + a.id + "/status", { status, paidAmount: status === "completed" ? Number(paid) : Number(a.paid_amount), paymentMethod: method });
     setOpen("");
   });
 
@@ -143,7 +148,7 @@ export default function Admin() {
         {!rows.length && <p>Nenhum agendamento neste período.</p>}
         {!!rows.length && <ul className="agenda">{rows.map(a => <li key={a.id}>
           <div className="agenda-linha">
-            <button className="agenda-info" aria-expanded={open === a.id} onClick={() => { setOpen(open === a.id ? "" : a.id); setPaid(a.status === "completed" ? a.paid_amount : a.total_price); }}>
+            <button className="agenda-info" aria-expanded={open === a.id} onClick={() => { setOpen(open === a.id ? "" : a.id); setPaid(a.status === "completed" ? a.paid_amount : a.total_price); setMethod(a.payment_method ?? "pix"); }}>
               <time>{a.time.slice(0, 5)}</time>
               <span><b>{a.name}</b><small>{a.service} · {a.barber_name || "Arthur Mendes"}{period !== "day" && ", " + br(a.date)}</small></span>
               <span><b>{reais(Number(a.total_price))}</b><small>{situacao(a)}</small></span>
@@ -158,6 +163,7 @@ export default function Admin() {
           {open === a.id && <div className="detalhe">
             <p>Barbeiro: {a.barber_name || "Arthur Mendes"}. {br(a.date)}, das {a.time.slice(0, 5)} às {a.end_time.slice(0, 5)}. Telefone: {a.phone === null ? "indisponível (confira a PHONE_KEY)" : a.phone || "não informado"}</p>
             {a.status !== "cancelled" && <label>Valor recebido (R$)<input type="number" min="0" step="0.01" value={paid} onChange={e => setPaid(e.target.value)} /></label>}
+            {a.status !== "cancelled" && <label>Forma de pagamento<select value={method} onChange={e => setMethod(e.target.value)}>{Object.entries(formas).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>}
             <div className="flex flex-wrap gap-2">
               {a.status === "confirmed" && !a.confirmed_by_barber && <button className="btn" disabled={busy}
                 onClick={() => run(() => api("admin/appointments/" + a.id + "/confirm", {}))}>Marcar como confirmado</button>}
@@ -172,6 +178,7 @@ export default function Admin() {
           ["A receber", reais(soma(monthRows.filter(a => a.status === "confirmed"), "total_price"))],
           ["Ticket médio", reais(done.length ? soma(done, "paid_amount") / done.length : 0)],
           ["Cancelado", reais(soma(monthRows.filter(a => a.status === "cancelled"), "total_price"))]])}
+        <Caixa mes={month} hoje={data.today} atendimentos={done} falhar={fail} />
         {!done.length && <p>O financeiro é preenchido quando você conclui um atendimento na agenda.</p>}
         {!!byService.length && <section><h2>Por serviço</h2>{byService.map(([name, value]) => <div key={name} className="mb-3">
           <div className="flex justify-between"><span>{name}</span><b>{reais(value)}</b></div>

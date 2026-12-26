@@ -66,7 +66,7 @@ export default function Catalogo() {
         {data && <>
           {data.demo && <p className="aviso mb-4">Demonstração local: serviços e preços de exemplo.</p>}
           {/* o formulário fica montado para não perder o que foi preenchido */}
-          <div className="conteudo-aba" hidden={aba !== "agendar"}><Agendamento services={data.services} hours={data.hours} barbers={data.barbers} /></div>
+          <div className="conteudo-aba" hidden={aba !== "agendar"}><Agendamento services={data.services} hours={data.hours} barbers={data.barbers} telefone={data.shop?.phone} /></div>
           {aba === "servicos" && <div className="conteudo-aba">
             <ul className="lista">{data.services.map(s => <li key={s.id}>
               <span className="flex items-center gap-4">{s.photo && <img className="foto-item" src={s.photo} alt="" />}

@@ -182,7 +182,7 @@ app.get("/admin/overview", async (req, res) => {
   const today = (await pool.query("select (now() at time zone 'America/Sao_Paulo')::date::text as date")).rows[0].date;
   const month = typeof req.query.month === "string" && /^20\d\d-(0[1-9]|1[0-2])$/.test(req.query.month) ? req.query.month : today.slice(0, 7);
   // Inclui 6 dias antes e depois para a visão semanal na virada do mês.
-  const result = await pool.query("select a.id, coalesce(a.client_name, c.name) as name, c.phone, s.name as service, a.barber_name, a.appointment_date::text as date, a.start_time::text as time, a.end_time::text as end_time, a.status, a.total_price, a.paid_amount, a.whatsapp_confirmed_at is not null as confirmed_by_barber from appointments a join clients c on c.id=a.client_id join services s on s.id=a.service_id where a.appointment_date >= $1::date - 6 and a.appointment_date < $1::date + interval '1 month 6 days' order by a.appointment_date, a.start_time", [month + "-01"]);
+  const result = await pool.query("select a.id, coalesce(a.client_name, c.name) as name, c.phone, s.name as service, a.barber_name, a.appointment_date::text as date, a.start_time::text as time, a.end_time::text as end_time, a.status, a.total_price, a.paid_amount, a.payment_method, a.whatsapp_confirmed_at is not null as confirmed_by_barber from appointments a join clients c on c.id=a.client_id join services s on s.id=a.service_id where a.appointment_date >= $1::date - 6 and a.appointment_date < $1::date + interval '1 month 6 days' order by a.appointment_date, a.start_time", [month + "-01"]);
   const appointments = result.rows.map(row => {
     try { return { ...row, phone: phones.decrypt(row.phone) }; }
     catch { return { ...row, phone: null }; }
@@ -196,14 +196,15 @@ app.post("/admin/appointments/:id/confirm", async (req, res) => {
   res.json({ updated: true });
 });
 app.post("/admin/appointments/:id/status", async (req, res) => {
-  const { status, paidAmount } = req.body ?? {};
+  const { status, paidAmount, paymentMethod } = req.body ?? {};
+  const method = status === "completed" && ["pix", "dinheiro", "cartao"].includes(paymentMethod) ? paymentMethod : null;
   if (!validId(req.params.id) || !["completed", "cancelled"].includes(status) ||
       typeof paidAmount !== "number" || !Number.isFinite(paidAmount) || paidAmount < 0 || paidAmount > 100000) {
     res.status(400).json({ error: "Dados inválidos." });
     return;
   }
   // aberto -> concluído ou cancelado; concluído -> só corrige o valor; cancelado não volta
-  const result = await pool.query("update appointments set status=$2, paid_amount=$3 where id=$1 and (status='confirmed' or (status='completed' and $2='completed')) and ($2<>'completed' or appointment_date <= (now() at time zone 'America/Sao_Paulo')::date) returning id", [req.params.id, status, paidAmount]);
+  const result = await pool.query("update appointments set status=$2, paid_amount=$3, payment_method=$4 where id=$1 and (status='confirmed' or (status='completed' and $2='completed')) and ($2<>'completed' or appointment_date <= (now() at time zone 'America/Sao_Paulo')::date) returning id", [req.params.id, status, paidAmount, method]);
   if (!result.rows.length) { res.status(409).json({ error: "Este agendamento não permite essa mudança." }); return; }
   res.json({ updated: true });
 });

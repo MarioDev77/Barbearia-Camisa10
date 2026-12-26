@@ -7,7 +7,17 @@ import { loja } from "@/lib/config";
 import { chave, reais, diaDaSemana } from "@/lib/agenda";
 import { api, type Service, type Hours, type Booking, type Barber } from "@/lib/api";
 
-export default function Agendamento({ services, hours, barbers }: { services: Service[]; hours: Hours[]; barbers: Barber[] }) {
+// arquivo de calendário com lembrete 1h antes (Crisópolis: UTC-3, sem horário de verão)
+function evento(b: Booking) {
+  const inicio = new Date(`${b.appointment_date}T${b.start_time.slice(0, 5)}:00-03:00`);
+  const utc = (d: Date) => d.toISOString().replace(/[-:]|\.\d{3}/g, "");
+  const linhas = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Camisa 10//PT", "BEGIN:VEVENT", "UID:" + b.id, "DTSTAMP:" + utc(new Date()),
+    "DTSTART:" + utc(inicio), "DTEND:" + utc(new Date(inicio.getTime() + b.duration_minutes * 60000)), "SUMMARY:Barbearia Camisa 10",
+    "BEGIN:VALARM", "TRIGGER:-PT1H", "ACTION:DISPLAY", "DESCRIPTION:Seu horário na Camisa 10", "END:VALARM", "END:VEVENT", "END:VCALENDAR"];
+  return "data:text/calendar;charset=utf-8," + encodeURIComponent(linhas.join("\r\n"));
+}
+
+export default function Agendamento({ services, hours, barbers, telefone }: { services: Service[]; hours: Hours[]; barbers: Barber[]; telefone?: string }) {
   const [dias, setDias] = useState<Date[]>([]);
   const [servico, setServico] = useState<Service>();
   const [barbeiro, setBarbeiro] = useState<Barber | undefined>(barbers.length === 1 ? barbers[0] : undefined);
@@ -80,7 +90,11 @@ export default function Agendamento({ services, hours, barbers }: { services: Se
     <p>{diaDaSemana(booking.appointment_date)} às {booking.start_time.slice(0,5)}</p>
     <p>{booking.duration_minutes} min · {reais(Number(booking.total_price))}</p>
     <p>Código do agendamento <strong className="break-all">{booking.id}</strong></p>
-    <button className="btn" onClick={reiniciar}>Fazer outro agendamento</button>
+    <div className="flex flex-wrap gap-3">
+      {telefone && <a className="btn" target="_blank" rel="noopener noreferrer" href={`https://wa.me/55${telefone}?text=${encodeURIComponent(`Olá! Sou ${nome.trim()} e agendei ${booking.service_name} para ${diaDaSemana(booking.appointment_date)} às ${booking.start_time.slice(0, 5)}.`)}`}>Avisar pelo WhatsApp</a>}
+      <a className="btn vazado" download="camisa10.ics" href={evento(booking)}>Adicionar à minha agenda</a>
+    </div>
+    <button className="btn vazado" onClick={reiniciar}>Fazer outro agendamento</button>
   </div>;
 
   if (revisar) return <div className="painel">

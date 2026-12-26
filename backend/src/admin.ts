@@ -213,3 +213,22 @@ admin.post("/appointments/:id/reschedule", async (req, res) => {
     res.status(409).json({ error: "Esse horário já está ocupado ou passa da meia-noite." });
   }
 });
+
+const methods = ["pix", "dinheiro", "cartao"];
+admin.get("/entries", async (req, res) => {
+  const month = String(req.query.month);
+  if (!/^20\d\d-(0[1-9]|1[0-2])$/.test(month)) return void res.status(400).json(invalid);
+  res.json((await pool.query("select id, entry_date::text as date, kind, description, amount::float8 as amount, payment_method from entries where entry_date >= $1::date and entry_date < $1::date + interval '1 month' order by entry_date desc, created_at desc", [month + "-01"])).rows);
+});
+admin.post("/entries", async (req, res) => {
+  const { date, kind, description, amount, payment_method } = req.body ?? {};
+  if (!validDate(date) || !["venda", "despesa"].includes(kind) || !text(description, 2, 120) ||
+      typeof amount !== "number" || !(amount >= 0.01 && amount <= 100000) || !methods.includes(payment_method)) return void res.status(400).json(invalid);
+  await pool.query("insert into entries(entry_date,kind,description,amount,payment_method) values ($1,$2,$3,$4,$5)", [date, kind, description.trim(), amount, payment_method]);
+  res.status(201).json({ saved: true });
+});
+admin.post("/entries/:id", async (req, res) => {
+  if (!validId(req.params.id)) return void res.status(400).json(invalid);
+  await pool.query("delete from entries where id=$1", [req.params.id]);
+  res.json({ removed: true });
+});

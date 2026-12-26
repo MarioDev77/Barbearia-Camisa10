@@ -47,5 +47,12 @@ test("bloqueio e agendamento pelo painel", async () => {
     assert.equal((await call("/appointments/lookup", { ids: [booked.id] })).data[0].time.slice(0, 5), "14:30");
     assert.equal((await call(`/admin/appointments/${booked.id}/reschedule`, { date: next, time: "09:00" })).status, 409);
     assert.equal((await call("/admin/settings", { cancellation_hours: 3 })).status, 200);
+    const entry = { date, kind: "despesa", description: "Lâminas", amount: 20, payment_method: "pix" };
+    assert.equal((await call("/admin/entries", entry)).status, 201);
+    assert.equal((await call("/admin/entries", { ...entry, amount: 0 })).status, 400);
+    const [saved] = (await call("/admin/entries?month=" + date.slice(0, 7))).data;
+    assert.equal(saved.amount, 20);
+    await call("/admin/entries/" + saved.id, {});
+    assert.equal((await call("/admin/entries?month=" + date.slice(0, 7))).data.length, 0);
   } finally { server.kill(); rmSync(dir, { recursive: true, force: true }); }
 });
