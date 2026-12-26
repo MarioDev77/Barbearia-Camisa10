@@ -12,11 +12,11 @@ import NovoAgendamento from "@/components/NovoAgendamento";
 
 type Appointment = { id: string; name: string; phone: string | null; service: string; barber_name: string; date: string; time: string;
   end_time: string; status: string; total_price: string; paid_amount: string; confirmed_by_barber: boolean;
-  payment_method: string | null };
+  payment_method: string | null; no_shows: number };
 type Overview = { demo: boolean; today: string; month: string; appointments: Appointment[] };
 
 const br = (date: string) => date.split("-").reverse().join("/");
-const situacao = (a: Appointment) => a.status === "cancelled" ? "Cancelado" : a.status === "completed" ? "Concluído"
+const situacao = (a: Appointment) => a.status === "cancelled" ? "Cancelado" : a.status === "completed" ? "Concluído" : a.status === "no_show" ? "Não compareceu"
   : a.confirmed_by_barber ? "Confirmado" : "A confirmar";
 const soma = (lista: Appointment[], campo: "total_price" | "paid_amount") => lista.reduce((t, a) => t + Number(a[campo]), 0);
 function dayOffset(date: string, offset: number) {
@@ -28,7 +28,8 @@ function whatsapp(a: Appointment) {
   const quando = `${a.service} em ${br(a.date)} às ${a.time.slice(0, 5)}`;
   const texto = `Olá, ${a.name}! Aqui é da Barbearia Camisa 10. ` + (a.status !== "confirmed" ? "Tudo bem?"
     : a.confirmed_by_barber ? `Passando para lembrar do seu horário de ${quando}. Até lá!` : `Podemos confirmar seu horário de ${quando}?`);
-  return `https://wa.me/55${a.phone}?text=${encodeURIComponent(texto)}`;
+  const link = a.status === "confirmed" ? ` Para ver, remarcar ou cancelar: ${location.origin}/#ag=${a.id}` : "";
+  return `https://wa.me/55${a.phone}?text=${encodeURIComponent(texto + link)}`;
 }
 
 export default function Admin() {
@@ -151,15 +152,15 @@ export default function Admin() {
       </div>
       {tab === "agenda" && <NovoAgendamento data={date} salvo={() => setReload(n => n + 1)} falhar={fail} />}
       {!loaded ? <p>Carregando...</p> : tab === "agenda" ? <>
-        {stats([["Previsto", reais(soma(rows.filter(a => a.status !== "cancelled"), "total_price"))],
-          ["Atendimentos", String(rows.filter(a => a.status !== "cancelled").length)],
+        {stats([["Previsto", reais(soma(rows.filter(a => !["cancelled", "no_show"].includes(a.status)), "total_price"))],
+          ["Atendimentos", String(rows.filter(a => !["cancelled", "no_show"].includes(a.status)).length)],
           ["Concluídos", String(rows.filter(a => a.status === "completed").length)]])}
         {!rows.length && <p>Nenhum agendamento neste período.</p>}
         {!!rows.length && <ul className="agenda">{rows.map(a => <li key={a.id}>
           <div className="agenda-linha">
             <button className="agenda-info" aria-expanded={open === a.id} onClick={() => { setOpen(open === a.id ? "" : a.id); setPaid(a.status === "completed" ? a.paid_amount : a.total_price); setMethod(a.payment_method ?? "pix"); }}>
               <time>{a.time.slice(0, 5)}</time>
-              <span><b>{a.name}</b><small>{a.service} · {a.barber_name || "Arthur Mendes"}{period !== "day" && ", " + br(a.date)}</small></span>
+              <span><b>{a.name}</b><small>{a.service} · {a.barber_name || "Arthur Mendes"}{period !== "day" && ", " + br(a.date)}{a.no_shows > 0 && ` · ${a.no_shows} falta(s)`}</small></span>
               <span><b>{reais(Number(a.total_price))}</b><small>{situacao(a)}</small></span>
             </button>
             {a.phone && <a className="zap" href={whatsapp(a)} target="_blank" rel="noopener noreferrer" aria-label={"Chamar " + a.name + " no WhatsApp"}>
@@ -171,10 +172,14 @@ export default function Admin() {
           </div>
           {open === a.id && <div className="detalhe">
             <p>Barbeiro: {a.barber_name || "Arthur Mendes"}. {br(a.date)}, das {a.time.slice(0, 5)} às {a.end_time.slice(0, 5)}. Telefone: {a.phone === null ? "indisponível (confira a PHONE_KEY)" : a.phone || "não informado"}</p>
-            {a.status !== "cancelled" && <label>Valor recebido (R$)<input type="number" min="0" step="0.01" value={paid} onChange={e => setPaid(e.target.value)} /></label>}
-            {a.status !== "cancelled" && <label>Forma de pagamento<select value={method} onChange={e => setMethod(e.target.value)}>{Object.entries(formas).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>}
+            {!["cancelled", "no_show"].includes(a.status) && <label>Valor recebido (R$)<input type="number" min="0" step="0.01" value={paid} onChange={e => setPaid(e.target.value)} /></label>}
+            {!["cancelled", "no_show"].includes(a.status) && <label>Forma de pagamento<select value={method} onChange={e => setMethod(e.target.value)}>{Object.entries(formas).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>}
             <div className="flex flex-wrap gap-2">
-              {a.status !== "cancelled" && <button className="btn vazado" disabled={busy || paid === "" || Number(paid) < 0 || a.date > data.today} onClick={() => update(a, "completed")}>Concluir e registrar valor</button>}
+              {!["cancelled", "no_show"].includes(a.status) && <button className="btn vazado" disabled={busy || paid === "" || Number(paid) < 0 || a.date > data.today} onClick={() => update(a, "completed")}>Concluir e registrar valor</button>}
+              {a.status === "confirmed" && a.date <= data.today && <button className="btn vazado" disabled={busy}
+                onClick={() => { if (confirm(`Marcar que ${a.name} não compareceu? Não dá para desfazer.`)) run(async () => { await api("admin/appointments/" + a.id + "/status", { status: "no_show", paidAmount: 0 }); setOpen(""); }); }}>Não compareceu</button>}
+              {a.name !== "Removido" && a.status !== "confirmed" && <button className="underline cursor-pointer" disabled={busy}
+                onClick={() => { if (confirm(`Apagar nome e telefone de ${a.name} em todo o histórico? Não dá para desfazer.`)) run(() => api("admin/appointments/" + a.id + "/erase", {})); }}>Apagar dados do cliente</button>}
               {a.status === "confirmed" && <button className="btn vazado" disabled={busy} onClick={() => { if (confirm(`Cancelar o horário de ${a.name}, ${br(a.date)} às ${a.time.slice(0, 5)}?`)) update(a, "cancelled"); }}>Cancelar horário</button>}
               {a.status === "confirmed" && <Remarcar id={a.id} salvo={() => { setOpen(""); setReload(n => n + 1); }} />}
             </div>

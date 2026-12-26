@@ -35,7 +35,7 @@ export default function MeusAgendamentos() {
     catch (e) { falhar(e); }
   }
 
-  const situacao = (i: Item) => i.status === "cancelled" ? "Cancelado" : i.status === "completed" ? "Concluído"
+  const situacao = (i: Item) => i.status === "cancelled" ? "Cancelado" : i.status === "completed" ? "Concluído" : i.status === "no_show" ? "Não compareceu"
     : i.confirmed_by_barber ? "Confirmado" : "Agendado";
 
   const quando = (i: { date: string; time: string; service: string; total_price: string }) =>

@@ -85,7 +85,7 @@ export default function Agendamento({ services, hours, barbers, telefone }: { se
     <p>{booking.duration_minutes} min · {reais(Number(booking.total_price))}</p>
     <p>Código do agendamento <strong className="break-all">{booking.id}</strong></p>
     <div className="flex flex-wrap gap-3">
-      {telefone && <a className="btn" target="_blank" rel="noopener noreferrer" href={`https://wa.me/55${telefone}?text=${encodeURIComponent(`Olá! Sou ${nome.trim()} e agendei ${booking.service_name} para ${diaDaSemana(booking.appointment_date)} às ${booking.start_time.slice(0, 5)}.`)}`}>Avisar pelo WhatsApp</a>}
+      {telefone && <a className="btn" target="_blank" rel="noopener noreferrer" href={`https://wa.me/55${telefone}?text=${encodeURIComponent(`Olá! Sou ${nome.trim()} e agendei ${booking.service_name} para ${diaDaSemana(booking.appointment_date)} às ${booking.start_time.slice(0, 5)}. Meu link para remarcar ou cancelar: ${location.origin}/#ag=${booking.id}`)}`}>Avisar pelo WhatsApp</a>}
       <a className="btn vazado" download="camisa10.ics" href={evento(booking)}>Adicionar à minha agenda</a>
     </div>
     <button className="btn vazado" onClick={reiniciar}>Fazer outro agendamento</button>
@@ -137,6 +137,9 @@ export default function Agendamento({ services, hours, barbers, telefone }: { se
       {saiuDoFone && fone && !telefoneValido(fone) && <p role="alert" className="aviso">Confira o DDD e o número do telefone.</p>}
       <button className="btn w-full" disabled={nome.trim().length < 2 || !telefoneValido(fone)}
         onClick={() => setRevisar(true)}>Revisar agendamento</button>
+      <details><summary className="cursor-pointer underline">Como usamos seus dados</summary>
+        <p>Usamos seu nome e telefone só para o agendamento e o contato sobre ele. O telefone é guardado criptografado. Nome e telefone são apagados 12 meses após o último horário. Para apagar antes, fale com a barbearia.</p>
+      </details>
     </fieldset>}
   </div>;
 }

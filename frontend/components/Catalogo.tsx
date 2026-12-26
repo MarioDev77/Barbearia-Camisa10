@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import Agendamento from "./Agendamento";
-import MeusAgendamentos from "./MeusAgendamentos";
+import MeusAgendamentos, { salvarCodigo } from "./MeusAgendamentos";
 import FotoBarbeiro from "./FotoBarbeiro";
 import { api, type Service, type Hours, type Barber, type Product, type Shop } from "@/lib/api";
 import { diasSemana, loja } from "@/lib/config";
@@ -23,6 +23,15 @@ export default function Catalogo() {
     Promise.all([api<Service[]>("services"), api<Hours[]>("business-hours"), api<{ demo: boolean }>("meta"), api<Barber[]>("barbers"), api<Product[]>("products").catch(() => [] as Product[]), api<Shop>("shop").catch(() => null)])
       .then(([services, hours, meta, barbers, products, shop]) => setData({ services, hours, barbers, products, shop, demo: meta.demo }))
       .catch(e => setError(e.message));
+  }, []);
+
+  // link recebido no WhatsApp (/#ag=código): guarda o agendamento neste aparelho
+  useEffect(() => {
+    const achado = location.hash.match(/^#ag=([0-9a-f-]{36}(?:,[0-9a-f-]{36})*)$/i);
+    if (!achado) return;
+    achado[1].split(",").slice(0, 20).forEach(salvarCodigo);
+    history.replaceState(null, "", location.pathname);
+    setAba("meus");
   }, []);
 
   function abrir(nova: Aba) {

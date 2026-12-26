@@ -56,5 +56,14 @@ test("bloqueio e agendamento pelo painel", async () => {
     assert.equal((await call("/admin/entries?month=" + date.slice(0, 7))).data.length, 0);
     const auto = (await call("/appointments", { serviceId, barberId, date: next, time: "16:00", name: "Auto", phone: "+55 (75) 98888-7777" })).data;
     assert.equal((await call("/appointments/lookup", { ids: [auto.id] })).data[0].confirmed_by_barber, true);
+    assert.equal((await call(`/admin/appointments/${auto.id}/status`, { status: "no_show", paidAmount: 0 })).status, 409);
+    const past = (await call("/admin/appointments", { ...walkIn, date: "2026-01-06", time: "10:00", phone: "75977776666" }));
+    assert.equal(past.status, 201);
+    const old = (await call("/admin/overview?month=2026-01")).data.appointments[0];
+    assert.equal((await call(`/admin/appointments/${old.id}/status`, { status: "no_show", paidAmount: 0 })).status, 200);
+    assert.equal((await call(`/admin/appointments/${old.id}/erase`, {})).status, 200);
+    const erased = (await call("/admin/overview?month=2026-01")).data.appointments[0];
+    assert.deepEqual([erased.name, erased.phone, erased.no_shows], ["Removido", "", 1]);
+    assert.equal((await call(`/admin/appointments/${auto.id}/erase`, {})).status, 409);
   } finally { server.kill(); rmSync(dir, { recursive: true, force: true }); }
 });
