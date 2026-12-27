@@ -1,5 +1,6 @@
 import webpush from "web-push";
 import { pool } from "./database.js";
+import { safeError } from "./db-config.js";
 
 const publicKey = process.env.VAPID_PUBLIC_KEY ?? "";
 const privateKey = process.env.VAPID_PRIVATE_KEY ?? "";
@@ -46,7 +47,7 @@ export async function notifyBarber(title: string, body: string, extra: object = 
       }
     }));
   } catch (error) {
-    console.error("[push]", error);
+    console.error("[push]", safeError(error));
     result.errors.push("banco de dados");
   }
   return result;
@@ -68,6 +69,6 @@ export async function notifyAppointment(kind: "novo" | "cancelado" | "remarcado"
     await notifyBarber({ novo: "Novo agendamento", cancelado: "Corte cancelado", remarcado: "Corte remarcado" }[kind],
       `${a.name}, ${a.service} ${semana}, dia ${day}/${month} às ${a.time.slice(0, 5)}${espera}`, { kind, id, date: a.date });
   } catch (error) {
-    console.error("[push]", error);
+    console.error("[push]", safeError(error));
   }
 }

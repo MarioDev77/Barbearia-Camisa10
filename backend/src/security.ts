@@ -3,6 +3,7 @@ import helmet from "helmet";
 import { csrfSync } from "csrf-sync";
 import type { Express, Request, RequestHandler } from "express";
 import { clientIp, limiter } from "./limit.js";
+import { securityEvent } from "./events.js";
 import type { Session } from "./sessions.js";
 
 declare global { namespace Express { interface Request { session?: Session } } }
@@ -51,6 +52,7 @@ const { csrfSynchronisedProtection } = csrfSync({
 });
 
 export const csrf: RequestHandler = (req, res, next) => csrfSynchronisedProtection(req, res, (error?: unknown) => {
+  if (error) securityEvent("csrf_recusado", req);
   if (error) return void res.status(403).json({ error: "Sua sessão de segurança mudou. Tente de novo.", code: "csrf" });
   next();
 });

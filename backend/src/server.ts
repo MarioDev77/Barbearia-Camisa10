@@ -1,4 +1,6 @@
 import "dotenv/config";
+import { safeError, unavailable } from "./db-config.js";
+import { securityEvent } from "./events.js";
 import express from "express";
 import { demoMode, pool, phones } from "./database.js";
 import { checkPassword, credential } from "./auth.js";
@@ -12,6 +14,8 @@ import { eraseClients } from "./privacy.js";
 import { bookingInput, withinHorizon, validDate, validId } from "./validation.js";
 
 checkEnv(demoMode);
+// a credencial do dono serve só às migrações: este processo não precisa dela
+delete process.env.MIGRATE_DATABASE_URL;
 const app = express();
 app.disable("x-powered-by");
 app.set("trust proxy", 1); // um proxy na frente (Railway)
@@ -80,7 +84,7 @@ app.post("/appointments", async (req, res) => {
     const result = await pool.query("select id, service_name, appointment_date::text, start_time::text, total_price, (select duration_minutes from services where id=$1) as duration_minutes from book_appointment($1::uuid, $2::date, $3::time, $4, $5, $6, $7::uuid)",
       [input.serviceId, input.date, input.time, input.name, phones.encrypt(input.phone), phones.hash(input.phone), await barberOrDefault(req.body.barberId)]);
     // registro do aceite; uma falha aqui não desfaz o horário já marcado
-    await pool.query("update appointments set terms_version=$2 where id=$1", [result.rows[0].id, "2026-12"]).catch(e => console.error("[aceite]", e));
+    await pool.query("update appointments set terms_version=$2 where id=$1", [result.rows[0].id, "2026-12"]).catch(e => console.error("[aceite]", safeError(e)));
     res.status(201).json(result.rows[0]);
     void notifyAppointment("novo", result.rows[0].id);
   } catch (error) {
@@ -158,20 +162,23 @@ app.post("/admin/login", async (req, res) => {
   }
   const ip = clientIp(req);
   if (failures.blocked(ip)) {
+    securityEvent("login_bloqueado", req);
     res.status(429).json({ error: "Muitas tentativas. Aguarde 15 minutos." });
     return;
   }
   // conta antes de verificar: tentativas simultâneas não passam do limite
   failures.add(ip);
   if (!(await checkPassword(req.body?.password, stored))) {
-    console.warn("[login] senha incorreta, ip", ip);
+    securityEvent("login_falhou", req);
     res.status(401).json({ error: "Senha incorreta." });
     return;
   }
   failures.clear(ip);
   // sempre um identificador novo; o anterior deste aparelho deixa de valer
   if (bearer(req)) await destroySession(bearer(req));
-  res.json({ token: await createSession(stored) });
+  const token = await createSession(stored);
+  securityEvent("login_ok", req);
+  res.json({ token });
 });
 
 app.use("/admin", async (req, res, next) => {
@@ -179,6 +186,7 @@ app.use("/admin", async (req, res, next) => {
   const stored = credential();
   const session = stored ? await readSession(bearer(req), stored) : null;
   if (!session) {
+    if (bearer(req)) securityEvent("acesso_negado", req);
     res.status(401).json({ error: "Entre com a senha para continuar." });
     return;
   }
@@ -190,6 +198,7 @@ app.use("/admin", csrf);
 app.get("/admin/csrf", (req, res) => res.json({ csrfToken: req.session!.csrf }));
 app.post("/admin/logout", async (req, res) => {
   await destroySession(bearer(req));
+  securityEvent("logout", req);
   res.json({ ok: true });
 });
 
@@ -241,12 +250,12 @@ app.post("/admin/appointments/:id/erase", async (req, res) => {
 });
 
 // retenção: apaga dados de quem não aparece há 12 meses
-const limpar = () => eraseClients().catch(error => console.error("[privacidade]", error));
+const limpar = () => eraseClients().catch(error => console.error("[privacidade]", safeError(error)));
 void limpar();
 setInterval(limpar, 24 * 60 * 60 * 1000).unref();
 
 app.use((error: Error, req: express.Request, res: express.Response, _next: express.NextFunction) => {
-  console.error(`[erro] ${req.method} ${req.path}:`, error);
+  console.error(`[erro] ${req.method} ${req.path}:`, safeError(error));
   if ((error as { type?: string }).type === "entity.parse.failed") {
     res.status(400).json({ error: "JSON inválido." });
     return;
@@ -255,8 +264,15 @@ app.use((error: Error, req: express.Request, res: express.Response, _next: expre
     res.status(413).json({ error: "Arquivo grande demais." });
     return;
   }
+  if (unavailable(error)) {
+    res.status(503).json({ error: "Serviço temporariamente indisponível. Tente novamente." });
+    return;
+  }
   res.status(500).json({ error: "Não foi possível concluir a operação." });
 });
 
+if (!demoMode) void pool.query("select rolsuper from pg_roles where rolname = current_user")
+  .then(r => { if (r.rows[0]?.rolsuper) console.warn("[banco] a API está conectada como superusuário. Veja RELATORIO_BANCO.md."); })
+  .catch(error => console.error("[banco]", safeError(error)));
 const port = Number(process.env.PORT || 4318);
 app.listen(port, demoMode ? "127.0.0.1" : "0.0.0.0", () => console.log(`API Camisa 10 na porta ${port}`));

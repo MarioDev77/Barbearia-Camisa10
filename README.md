@@ -8,6 +8,8 @@ Agendamento online: frontend Next.js (`frontend`, Vercel) e API Express + Postgr
 
 Testes: `npm test` em `backend`.
 
+Banco de dados (usuário restrito, TLS, backups): veja `RELATORIO_BANCO.md`.
+
 ## Publicar
 **Railway:** Root Directory `/backend`, arquivo de configuração `/backend/railway.json`. As migrações rodam a cada partida.
 Variáveis: `DATABASE_URL`, `PHONE_KEY` (32+, nunca trocar), `ADMIN_PASSWORD`, `SESSION_SECRET`, `PROXY_SECRET`.
