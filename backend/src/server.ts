@@ -1,7 +1,9 @@
 import "dotenv/config";
 import express from "express";
 import { demoMode, pool, phones } from "./database.js";
-import { checkPassword, configured, createToken, validToken } from "./auth.js";
+import { checkPassword, credential } from "./auth.js";
+import { createSession, destroySession, readSession } from "./sessions.js";
+import { checkEnv, csrf, protect } from "./security.js";
 import { admin, listBarbers, listProducts, getShop } from "./admin.js";
 import { notifyAppointment, notifyBarber, pushKey, saveSubscription } from "./push.js";
 import { clientIp, limiter } from "./limit.js";
@@ -9,9 +11,11 @@ import { waitlist, adminWaitlist } from "./waitlist.js";
 import { eraseClients } from "./privacy.js";
 import { bookingInput, withinHorizon, validDate, validId } from "./validation.js";
 
+checkEnv(demoMode);
 const app = express();
 app.disable("x-powered-by");
 app.set("trust proxy", 1); // um proxy na frente (Railway)
+protect(app, demoMode);
 const smallBody = express.json({ limit: "16kb" });
 // o corpo maior (foto do barbeiro) só é lido depois do login
 const withPhoto = ["/admin/barbers", "/admin/services", "/admin/products", "/admin/shop"];
@@ -143,13 +147,13 @@ app.use("/waitlist", waitlist);
 
 // Área administrativa: exige ADMIN_PASSWORD (mínimo de 12 caracteres).
 const failures = limiter(10, 15 * 60 * 1000);
-// chave da sessão: com SESSION_SECRET, um token vazado não serve para adivinhar a senha
-const sessionKey = (password: string) => (process.env.SESSION_SECRET ?? "") + password;
+const bearer = (req: express.Request) => req.get("authorization")?.replace(/^Bearer /, "") ?? "";
 
-app.post("/admin/login", (req, res) => {
-  const password = process.env.ADMIN_PASSWORD;
-  if (!configured(password)) {
-    res.status(503).json({ error: "Defina ADMIN_PASSWORD no backend com pelo menos 12 caracteres." });
+app.post("/admin/login", async (req, res) => {
+  res.set("Cache-Control", "no-store");
+  const stored = credential();
+  if (!stored) {
+    res.status(503).json({ error: "Defina ADMIN_PASSWORD (12+ caracteres) ou ADMIN_PASSWORD_HASH no backend." });
     return;
   }
   const ip = clientIp(req);
@@ -157,25 +161,36 @@ app.post("/admin/login", (req, res) => {
     res.status(429).json({ error: "Muitas tentativas. Aguarde 15 minutos." });
     return;
   }
-  if (!checkPassword(req.body?.password, password)) {
-    failures.add(ip);
+  // conta antes de verificar: tentativas simultâneas não passam do limite
+  failures.add(ip);
+  if (!(await checkPassword(req.body?.password, stored))) {
     console.warn("[login] senha incorreta, ip", ip);
     res.status(401).json({ error: "Senha incorreta." });
     return;
   }
   failures.clear(ip);
-  res.json({ token: createToken(sessionKey(password)) });
+  // sempre um identificador novo; o anterior deste aparelho deixa de valer
+  if (bearer(req)) await destroySession(bearer(req));
+  res.json({ token: await createSession(stored) });
 });
 
-app.use("/admin", (req, res, next) => {
+app.use("/admin", async (req, res, next) => {
   res.set("Cache-Control", "no-store");
-  const password = process.env.ADMIN_PASSWORD;
-  const token = req.get("authorization")?.replace(/^Bearer /, "") ?? "";
-  if (!configured(password) || !validToken(token, sessionKey(password))) {
+  const stored = credential();
+  const session = stored ? await readSession(bearer(req), stored) : null;
+  if (!session) {
     res.status(401).json({ error: "Entre com a senha para continuar." });
     return;
   }
+  req.session = session;
   next();
+});
+app.use("/admin", csrf);
+
+app.get("/admin/csrf", (req, res) => res.json({ csrfToken: req.session!.csrf }));
+app.post("/admin/logout", async (req, res) => {
+  await destroySession(bearer(req));
+  res.json({ ok: true });
 });
 
 app.use(withPhoto, express.json({ limit: "300kb" }));
@@ -243,7 +258,5 @@ app.use((error: Error, req: express.Request, res: express.Response, _next: expre
   res.status(500).json({ error: "Não foi possível concluir a operação." });
 });
 
-if (!demoMode && !process.env.PROXY_SECRET) console.warn("[aviso] defina PROXY_SECRET no backend e no frontend para limitar por visitante");
-if (!demoMode && !process.env.SESSION_SECRET) console.warn("[aviso] defina SESSION_SECRET");
 const port = Number(process.env.PORT || 4318);
 app.listen(port, demoMode ? "127.0.0.1" : "0.0.0.0", () => console.log(`API Camisa 10 na porta ${port}`));

@@ -45,7 +45,8 @@ test("segurança pela API", async t => {
   });
 
   const login = await call("/admin/login", { password }, from("2.2.2.2"));
-  const auth = { authorization: "Bearer " + login.data.token };
+  const auth: Record<string, string> = { authorization: "Bearer " + login.data.token };
+  auth["x-csrf-token"] = (await call("/admin/csrf", undefined, auth)).data.csrfToken;
   const list = async () => (await call(`/admin/overview?month=${date.slice(0, 7)}`, undefined, auth)).data.appointments.filter((a: any) => a.date === date);
 
   await t.test("cada agendamento guarda o nome informado", async () => {

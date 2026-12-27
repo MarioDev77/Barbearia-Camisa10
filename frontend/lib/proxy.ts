@@ -1,5 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 
+function sameOrigin(request: NextRequest) {
+  const origin = request.headers.get("origin");
+  if (!origin) return true; // chamadas fora do navegador não carregam cookies da vítima
+  try { return new URL(origin).host === (request.headers.get("x-forwarded-host") ?? request.headers.get("host")); }
+  catch { return false; }
+}
+
 export async function proxyToBackend(
   request: NextRequest,
   route: string
@@ -13,23 +20,21 @@ export async function proxyToBackend(
   }
 
   const secure = process.env.NODE_ENV === "production";
-  const cookieOptions = {
-    httpOnly: true,
-    secure,
-    sameSite: "strict" as const,
-    path: "/api/admin",
-  };
+  // __Host- exige Secure, Path=/ e nenhum Domain
+  const cookieName = secure ? "__Host-admin_session" : "admin_session";
+  const cookieOptions = { httpOnly: true, secure, sameSite: "strict" as const, path: "/" };
 
-  if (route === "admin/logout" && request.method === "POST") {
-    const response = NextResponse.json({ ok: true });
-    response.cookies.set("admin_session", "", { ...cookieOptions, maxAge: 0 });
-    return response;
+  // pedidos que alteram dados só valem se partirem do próprio site
+  if (!["GET", "HEAD", "OPTIONS"].includes(request.method) && !sameOrigin(request)) {
+    return NextResponse.json({ error: "Origem não autorizada." }, { status: 403 });
   }
 
-  const token = request.cookies.get("admin_session")?.value;
+  const token = request.cookies.get(cookieName)?.value;
   const headers = new Headers();
   const contentType = request.headers.get("content-type");
   if (contentType) headers.set("content-type", contentType);
+  const csrfToken = request.headers.get("x-csrf-token");
+  if (csrfToken && route.startsWith("admin/")) headers.set("x-csrf-token", csrfToken);
   if (token && route.startsWith("admin/")) {
     headers.set("authorization", `Bearer ${token}`);
   }
@@ -75,14 +80,24 @@ export async function proxyToBackend(
       }
 
       const response = NextResponse.json({ ok: true });
-      response.cookies.set("admin_session", tokenValue, {
+      response.cookies.set(cookieName, tokenValue, {
         ...cookieOptions,
         maxAge: 90 * 24 * 60 * 60,
       });
       return response;
     }
 
-    return NextResponse.json(data, { status: backendResponse.status });
+    // sair: apaga o cookie só depois de o servidor encerrar a sessão (ou se ela já não existia)
+    if (route === "admin/logout" && (backendResponse.ok || backendResponse.status === 401)) {
+      const response = NextResponse.json({ ok: true });
+      response.cookies.set(cookieName, "", { ...cookieOptions, maxAge: 0 });
+      return response;
+    }
+
+    return NextResponse.json(data, {
+      status: backendResponse.status,
+      headers: route.startsWith("admin/") ? { "cache-control": "no-store" } : undefined,
+    });
   } catch (error) {
     console.error("[API proxy] Falha ao encaminhar requisição:", error);
     return NextResponse.json(

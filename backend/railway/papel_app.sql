@@ -12,3 +12,4 @@ grant select, update on shop_settings to camisa10_app;
 grant select, insert, delete on entries to camisa10_app;
 grant select, insert, update, delete on push_subscriptions to camisa10_app;
 grant select, insert, update, delete on waitlist to camisa10_app;
+grant select, insert, update, delete on admin_sessions to camisa10_app;

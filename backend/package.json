@@ -8,16 +8,22 @@
     "build": "tsc",
     "start": "node dist/migrate.js && node dist/server.js",
     "db:migrate": "node dist/migrate.js",
+    "senha:hash": "node scripts/hash-senha.mjs",
     "test": "node --import tsx --test tests/*.test.ts"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.4",
+    "argon2": "^0.45.3",
+    "cors": "^2.8.6",
+    "csrf-sync": "^4.2.1",
     "dotenv": "^16.5.0",
     "express": "^5.1.0",
+    "helmet": "^9.0.0",
     "pg": "^8.16.0",
     "web-push": "^3.6.7"
   },
   "devDependencies": {
+    "@types/cors": "^2.8.19",
     "@types/express": "^5.0.0",
     "@types/node": "^22.0.0",
     "@types/pg": "^8.15.0",

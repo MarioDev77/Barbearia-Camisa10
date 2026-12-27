@@ -9,13 +9,14 @@ test("bloqueio e agendamento pelo painel", async () => {
   const server = spawn(process.execPath, ["--import", "tsx", "src/server.ts"], { env: { ...process.env, DATABASE_URL: "", PORT: port, DEMO_DATA: dir, ADMIN_PASSWORD: "senha-de-teste-longa" }, stdio: "inherit" });
   try {
     for (let i = 0; i < 100; i++) { try { await fetch(base + "/meta"); break; } catch { await new Promise(r => setTimeout(r, 200)); } }
-    let token = "";
+    let token = "", csrf = "";
     const call = async (path: string, body?: unknown) => {
-      const r = await fetch(base + path, { method: body ? "POST" : "GET", headers: { "content-type": "application/json", authorization: "Bearer " + token }, body: body ? JSON.stringify(body) : undefined });
+      const r = await fetch(base + path, { method: body ? "POST" : "GET", headers: { "content-type": "application/json", authorization: "Bearer " + token, "x-csrf-token": csrf }, body: body ? JSON.stringify(body) : undefined });
       return { status: r.status, data: await r.json() as any };
     };
     assert.equal((await call("/admin/blocks")).status, 401);
     token = (await call("/admin/login", { password: "senha-de-teste-longa" })).data.token;
+    csrf = (await call("/admin/csrf")).data.csrfToken;
     const serviceId = (await call("/services")).data[0].id, barberId = (await call("/barbers")).data[0].id;
     const day = new Date(Date.now() + 3 * 864e5);
     while (day.getUTCDay() < 2 || day.getUTCDay() > 5) day.setUTCDate(day.getUTCDate() + 1);

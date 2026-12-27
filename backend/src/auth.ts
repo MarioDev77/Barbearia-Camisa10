@@ -1,20 +1,17 @@
-import { createHmac, createHash, timingSafeEqual } from "node:crypto";
+import { createHash, timingSafeEqual } from "node:crypto";
+import argon2 from "argon2";
 
-const SESSION_MS = 90 * 24 * 60 * 60 * 1000;
 const digest = (value: string) => createHash("sha256").update(value).digest();
 const same = (a: string, b: string) => timingSafeEqual(digest(a), digest(b));
-const sign = (expires: string, password: string) => createHmac("sha256", password).update("admin:" + expires).digest("hex");
 
-export const configured = (password: string | undefined): password is string => !!password && password.length >= 12;
-export const checkPassword = (input: unknown, password: string) => typeof input === "string" && same(input, password);
-
-export function createToken(password: string, now = Date.now()) {
-  const expires = String(now + SESSION_MS);
-  return expires + "." + sign(expires, password);
+// ADMIN_PASSWORD_HASH (Argon2id) tem prioridade; ADMIN_PASSWORD continua aceita.
+export function credential(env = process.env) {
+  if (env.ADMIN_PASSWORD_HASH) return env.ADMIN_PASSWORD_HASH.startsWith("$argon2id$") ? env.ADMIN_PASSWORD_HASH : null;
+  return env.ADMIN_PASSWORD && env.ADMIN_PASSWORD.length >= 12 ? env.ADMIN_PASSWORD : null;
 }
 
-export function validToken(token: string, password: string, now = Date.now()) {
-  const [expires, signature, extra] = token.split(".");
-  if (!expires || !signature || extra !== undefined || !(Number(expires) > now)) return false;
-  return same(signature, sign(expires, password));
+export async function checkPassword(input: unknown, stored: string) {
+  if (typeof input !== "string" || input.length > 200) return false;
+  if (!stored.startsWith("$argon2id$")) return same(input, stored);
+  try { return await argon2.verify(stored, input); } catch { return false; }
 }

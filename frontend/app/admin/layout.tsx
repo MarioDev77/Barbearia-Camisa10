@@ -11,9 +11,10 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export default function AdminLayout({ children }: { children: React.ReactNode }) {
+export default async function AdminLayout({ children }: { children: React.ReactNode }) {
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   return <>
-    <Script id="guardar-convite" strategy="beforeInteractive">{`addEventListener("beforeinstallprompt",function(e){e.preventDefault();window.__convite=e})`}</Script>
+    <Script nonce={nonce} id="guardar-convite" strategy="beforeInteractive">{`addEventListener("beforeinstallprompt",function(e){e.preventDefault();window.__convite=e})`}</Script>
     {children}
   </>;
 }
